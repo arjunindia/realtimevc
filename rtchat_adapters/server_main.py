@@ -1,0 +1,103 @@
+"""rtchat server entry point (`python -m rtchat_adapters.server_main`).
+
+Runs the upstream Jev-Interaction app unchanged except for three deliberate patches,
+applied before the app module is imported so its module-level lookups see them:
+
+1. Only Erina exists: `paths.profiles()` returns just profiles/erina.yaml, so the
+   picker (also hidden in our web/ copy) has nothing else to offer.
+2. Our vendored web/ (picker hidden, prompt editor in Settings) is served instead
+   of the package's stock page.
+3. GET/POST /api/prompts read/write the persona prompt + manner in erina.yaml.
+   The next call picks the change up (profiles are reloaded per call).
+"""
+from __future__ import annotations
+
+import argparse
+import pathlib
+
+from fastapi import Request
+
+from jev_interaction.server import paths
+
+_REPO = pathlib.Path(__file__).resolve().parent.parent
+ERINA_YAML = _REPO / "profiles" / "erina.yaml"
+_WEB = _REPO / "web"
+
+
+def _only_erina() -> dict[str, pathlib.Path]:
+    return {"erina": ERINA_YAML}
+
+
+def _install_patches() -> None:
+    paths.profiles = _only_erina
+    if (_WEB / "index.html").is_file():
+        paths.WEB = _WEB
+
+
+def _add_prompt_routes(app) -> None:
+    import yaml
+    from fastapi import HTTPException
+
+    def _load() -> dict:
+        if not ERINA_YAML.is_file():
+            raise HTTPException(404, "profiles/erina.yaml not found")
+        data = yaml.safe_load(ERINA_YAML.read_text(encoding="utf-8")) or {}
+        return {"name": data.get("name", "Erina"), "task": data.get("task", ""),
+                "prompt": data.get("prompt", ""), "manner": data.get("manner", "")}
+
+    @app.get("/api/prompts")
+    async def get_prompts():
+        return _load()
+
+    @app.post("/api/prompts")
+    async def post_prompts(request: Request):
+        from jev_interaction.server import app as _appmod
+        if not _appmod.same_origin(request.headers.get("origin", ""), request.headers.get("host", "")):
+            raise HTTPException(403, "same-origin only")
+        body = await request.json()
+        prompt, manner = body.get("prompt"), body.get("manner")
+        if not isinstance(prompt, str) or not isinstance(manner, str):
+            raise HTTPException(422, "prompt and manner must be strings")
+        data = yaml.safe_load(ERINA_YAML.read_text(encoding="utf-8")) or {}
+        data["prompt"] = prompt
+        data["manner"] = manner
+        ERINA_YAML.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False, width=100), encoding="utf-8")
+        return _load()
+
+    # Upstream's GET /{name:path} catch-all was registered at import, before ours;
+    # move it to the end so /api/prompts wins (also avoids its 405 on POST).
+    routes = app.router.routes
+    for i, r in enumerate(routes):
+        if getattr(r, "path", None) == "/{name:path}":
+            routes.append(routes.pop(i))
+            break
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(prog="rtchat-serve", description="Erina voice server (Jev-Interaction app, single persona).")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8080)
+    ap.add_argument("--preset", help="recommended | tested | default (overrides JEV_PRESET)")
+    ap.add_argument("--home", help="working folder for .env, runs/ and profiles/ (default: here)")
+    ap.add_argument("--quiet", action="store_true")
+    args = ap.parse_args()
+
+    if args.home:
+        import os
+        os.environ["JEV_HOME"] = str(pathlib.Path(args.home).resolve())
+    if args.preset:
+        import os
+        os.environ["JEV_PRESET"] = args.preset
+
+    _install_patches()
+    from jev_interaction.server import app as _appmod
+
+    _add_prompt_routes(_appmod.app)
+
+    import uvicorn
+    print(f"Erina (rtchat) on http://{'localhost' if args.host in ('127.0.0.1', '0.0.0.0') else args.host}:{args.port}")
+    uvicorn.run(_appmod.app, host=args.host, port=args.port, log_level="warning" if args.quiet else "info")
+
+
+if __name__ == "__main__":
+    main()
