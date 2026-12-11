@@ -8,6 +8,7 @@ models/
 vendor/
 runs/
 bench-clips/
+tools/
 *.wav
 !sample.wav
 voice-blends/*.wav

@@ -10,7 +10,7 @@ zero API keys. Built on [Jev-Interaction](https://github.com/native-bond-lab/Jev
 |---|---|---|
 | speech recognition | [nemotron-speech-streaming-en-0.6b](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) Q8 via [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp), cache-aware streaming | RTX 2050 (Vulkan) |
 | turn-taking judge | [Julia-1](https://huggingface.co/SupersonicLabs/Julia-1) (144M decision model) | CPU |
-| language model | [my-offline-girlfriend-1.7B](https://huggingface.co/felipemarts/my-offline-girlfriend-1.7B-GGUF) Q4_K_M (LFM3 finetune) | RTX 2050 (CUDA) |
+| language model | [Model](https://huggingface.co/felipemarts/my-offline-girlfriend-1.7B-GGUF) Q4_K_M (LFM3 finetune) | RTX 2050 (CUDA) |
 | speech synthesis | [nano-edge-tts](https://huggingface.co/drmhse/nano-edge-tts-standalone) (3.3M, Kokoro distillation) | CPU |
 
 English only (ASR and TTS are English models). Persona: `profiles/erina.yaml`.
