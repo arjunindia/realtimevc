@@ -10,7 +10,7 @@ zero API keys. Built on [Jev-Interaction](https://github.com/native-bond-lab/Jev
 |---|---|---|
 | speech recognition | [nemotron-speech-streaming-en-0.6b](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) Q8 via [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp), cache-aware streaming | RTX 2050 (Vulkan) |
 | turn-taking judge | [Julia-1](https://huggingface.co/SupersonicLabs/Julia-1) (144M decision model) | CPU |
-| language model | [Eunoia 1.7B](https://huggingface.co/noumenon-labs/eunoia-1.7b) Q8 (LFM3 conversation-tuned) | RTX 2050 (CUDA) |
+| language model | [my-offline-girlfriend-1.7B](https://huggingface.co/felipemarts/my-offline-girlfriend-1.7B-GGUF) Q4_K_M (LFM3 finetune) | RTX 2050 (CUDA) |
 | speech synthesis | [nano-edge-tts](https://huggingface.co/drmhse/nano-edge-tts-standalone) (3.3M, Kokoro distillation) | CPU |
 
 English only (ASR and TTS are English models). Persona: `profiles/erina.yaml`.
@@ -106,6 +106,5 @@ A headless call (send a WAV as the microphone, print the replies):
   such meta lines before they reach TTS, but it cannot fix every incoherent line.
 - jevos (feder-cr/jev) is installed in `vendor/jev` but not used: on this CPU it needs
   ~15 s for the engine's turn request, several times Julia.
-- The previous LLM (my-offline-girlfriend-1.7B) was trained on silent memory tools
-  (`memory_search`, `memory_save`, ...); that remains the v2 direction if we return to
-  it. Eunoia has no such training. v1 has no memory between calls either way.
+- The long-term memory tools the model was trained on (`memory_search`, `memory_save`, ...)
+  are v2: v1 has no memory between calls. (Eunoia 1.7B was also benched as an alternative LLM.)

@@ -4,5 +4,5 @@
 set -eu
 cd "$(dirname "$0")/.."
 exec vendor/llama.cpp/llama-server \
-    -m models/eunoia-1.7b/eunoia-1.7b.Q8_0.gguf \
+    -m models/offline-girlfriend-1.7b/my-offline-girlfriend-1.7B-Q4_K_M.gguf \
     -a erina-llm --port 8081 -ngl "${LLAMA_NGL:-99}" -c 8192 --jinja --min-p 0 -fa on
