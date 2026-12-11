@@ -13,6 +13,7 @@ download() {
 }
 
 REPO='felipemarts/my-offline-girlfriend-1.7B-GGUF'; DIR='models/offline-girlfriend-1.7b'; download "$REPO" "$DIR" my-offline-girlfriend-1.7B-Q4_K_M.gguf
+REPO='mradermacher/eunoia-1.7b-GGUF'; DIR='models/eunoia-1.7b'; download "$REPO" "$DIR" eunoia-1.7b.Q8_0.gguf
 REPO='SupersonicLabs/Julia-1'; DIR='models/Julia-1'; download "$REPO" "$DIR"
 REPO='handy-computer/cohere-transcribe-2.0-nano-gguf'; DIR='models/cohere-nano'; download "$REPO" "$DIR" cohere-transcribe-2.0-nano-Q8_0.gguf
 REPO='handy-computer/nemotron-speech-streaming-en-0.6b-gguf'; DIR='models/nemotron-streaming'; download "$REPO" "$DIR" nemotron-speech-streaming-en-0.6b-Q8_0.gguf
