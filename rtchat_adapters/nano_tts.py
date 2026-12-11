@@ -56,7 +56,7 @@ class NanoTtsSynth:
                          self.model_dir / f"{self.voice}.pt"):
                 if cand.is_file():
                     import torch
-                    tts._voices[self.voice] = torch.load(cand, weights_only=True)
+                    tts._voices[self.voice] = torch.load(cand, weights_only=True, map_location="cpu")
                     break
         audio = np.asarray(tts(text, voice=self.voice, speed=float(os.getenv("NANO_TTS_SPEED", "1.0"))), dtype=np.float32)
         pitch = float(os.getenv("NANO_PITCH_UP", "1.0"))
