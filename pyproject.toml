@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rtchat"
+version = "0.1.0"
+description = "Local full-duplex voice chat: GPU ASR + Julia-1 judge + local LLM + nano-edge-tts, on Jev-Interaction."
+requires-python = ">=3.10"
+dependencies = [
+    # The interaction engine. The [server] extra brings FastAPI/uvicorn/ten-vad.
+    "jev-interaction[server]>=0.3,<0.4",
+    # Julia-1 (judge) and asr4all-l (optional ASR) run on torch+transformers.
+    # PINNED: transformers >=5.1 breaks Julia (removed ModernBERT internals it calls),
+    # and kernels >=0.11 breaks its loader. Do not widen without re-testing the judge.
+    "torch>=2.6",
+    "torchaudio>=2.6",
+    "transformers>=5.0,<5.1",
+    "kernels>=0.10.2,<0.11",
+    "accelerate>=1.0",
+    "safetensors>=0.5",
+    # SmartTurn sound model (optional node) and audio IO.
+    "onnxruntime>=1.17",
+    "soundfile",
+    "huggingface_hub>=0.20",
+    # Whistle ASR (optional provider; native wheels per platform).
+    "cactus-compute>=4",
+    # transcribe.cpp (Nemotron/Moonshine/Cohere ASR) is installed by scripts/setup.*
+    # from pinned release wheels: PyPI names differ per platform and the CUDA wheel
+    # is not resolvable for every platform from one constraint.
+]
+
+[project.entry-points."jev_interaction.adapters"]
+rtchat = "rtchat_adapters:register"
+
+[tool.setuptools.packages.find]
+include = ["rtchat_adapters*"]

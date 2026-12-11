@@ -1,0 +1,14 @@
+.venv/
+.venv-d1/
+.venv-fresh/
+__pycache__/
+*.py[cod]
+.env
+models/
+vendor/
+runs/
+bench-clips/
+*.wav
+!sample.wav
+
+*.egg-info/
