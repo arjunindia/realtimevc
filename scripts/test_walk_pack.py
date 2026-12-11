@@ -11,6 +11,7 @@ sys.path.insert(0, "models/nano-edge-tts")
 from nano_tts import load  # noqa: E402
 
 SRC = max(pathlib.Path("tools/kvoicewalk/out").rglob("*.pt"), key=lambda p: p.stat().st_mtime)
+print("latest pack:", SRC, flush=True)
 DEST = pathlib.Path("voice-blends/af_erina1.pt")
 OUT = pathlib.Path("voice-blends/walk-test")
 OUT.mkdir(parents=True, exist_ok=True)

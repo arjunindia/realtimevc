@@ -75,7 +75,7 @@ policies:
       jump_in: 0.3
       finish_first: 0.15
 voices:
-  nano: af_heart
+  nano: af_erina1
 display:
   title: Erina
   title_zh: 艾莉娜
