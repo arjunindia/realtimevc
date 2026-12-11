@@ -10,5 +10,6 @@ runs/
 bench-clips/
 *.wav
 !sample.wav
+voice-blends/*.wav
 
 *.egg-info/

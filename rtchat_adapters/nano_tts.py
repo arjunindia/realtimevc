@@ -47,6 +47,17 @@ class NanoTtsSynth:
 
     def _render(self, text: str) -> bytes:
         tts = _load(self.model_dir)
+        if self.voice not in tts._voices:
+            # Custom voicepack (Kokoro .pt style tensor): drop a file named
+            # <voice>.pt in models/nano-edge-tts/voices/ or voice-blends/ and set
+            # NANO_TTS_VOICE to its name (must start with a/b for the accent).
+            for cand in (self.model_dir / "voices" / f"{self.voice}.pt",
+                         Path("voice-blends") / f"{self.voice}.pt",
+                         self.model_dir / f"{self.voice}.pt"):
+                if cand.is_file():
+                    import torch
+                    tts._voices[self.voice] = torch.load(cand, weights_only=True)
+                    break
         audio = np.asarray(tts(text, voice=self.voice), dtype=np.float32)
         from .echo import register_spoken
         register_spoken(text, len(audio) / SAMPLE_RATE)
