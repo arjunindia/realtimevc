@@ -32,6 +32,21 @@ def _install_patches() -> None:
     paths.profiles = _only_erina
     if (_WEB / "index.html").is_file():
         paths.WEB = _WEB
+    # The Settings "reference setup" becomes this stack (the current .env values),
+    # replacing upstream's global/china cloud templates.
+    from jev_interaction.server import settings as _S
+
+    values = {"ASR_PROVIDER": "cohere", "TTS_PROVIDER": "nano",
+              "LLM_BASE_URL": "http://127.0.0.1:8081/v1", "LLM_API_KEY": "local",
+              "LLM_MODEL": "erina-llm", "LLM_TEMPERATURE": "0.8", "JEV_PRESET": "rtchat"}
+    _S.REFERENCES[:] = [{"id": "rtchat", "title": "rtchat default", "title_zh": "rtchat default",
+                         "note": "This setup: Cohere ASR + nano TTS + local llama.cpp LLM + Julia judge, all on this machine, no API keys.",
+                         "note_zh": "This setup: Cohere ASR + nano TTS + local llama.cpp LLM + Julia judge, all on this machine, no API keys.",
+                         "values": values}]
+    _S.TEMPLATES.clear()
+    _S.TEMPLATES["rtchat"] = values
+    _S.TIMING["fields"][0]["options"] = ["rtchat", "recommended", "tested", "default"]
+    _S.TIMING["fields"][0]["default"] = "rtchat"
 
 
 def _add_prompt_routes(app) -> None:

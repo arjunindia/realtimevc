@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#06070b">
 <title>Erina — rtchat</title>
-<meta name="description" content="End-to-end interactive instinct, from a cascade you can read. A full-duplex voice framework where every interaction moment is a visible decision.">
+<meta name="description" content="Talk with Erina: a local full-duplex voice agent running entirely on this machine.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop stop-color='%237cc4ff'/%3E%3Cstop offset='.5' stop-color='%23b58cff'/%3E%3Cstop offset='1' stop-color='%23ff8fb1'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%2306070b'/%3E%3Crect x='10' y='22' width='44' height='20' rx='10' fill='%230d0f16' stroke='url(%23g)' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -14,8 +14,7 @@
 <div class="aurora" aria-hidden="true"></div>
 
 <header class="top chrome">
-  <a class="brand" href="https://github.com/native-bond-lab/Jev-Interaction" target="_blank" rel="noopener">
-    <span class="brand-mark" aria-hidden="true"></span>
+  <a class="brand" href="https://github.com/arjunindia/realtimevc" target="_blank" rel="noopener">
     <span class="brand-name">Erina</span>
   </a>
   <nav class="top-actions">
@@ -38,10 +37,6 @@
 </header>
 
 <main class="main">
-  <section class="hero chrome" aria-labelledby="tagline">
-    <h1 id="tagline" data-i18n="tagline">End-to-end interactive instinct, from a cascade you can read.</h1>
-  </section>
-
   <div class="notice chrome" id="notice" role="status" hidden></div>
 
   <section class="stage" aria-label="Call">
@@ -101,20 +96,6 @@
     </header>
     <ol class="rail" id="setupRail"></ol>
     <div class="sheet-body" id="settingsBody"></div>
-    <section class="prompt-editor" id="promptEditor" aria-label="Persona prompts">
-      <h3>Erina&rsquo;s prompts</h3>
-      <label>Persona prompt &mdash; what the language model reads
-        <textarea id="promptText" data-name="promptText" rows="12" spellcheck="false"></textarea>
-      </label>
-      <label>Manner &mdash; what the judge reads (turn-taking habits)
-        <textarea id="mannerText" data-name="mannerText" rows="5" spellcheck="false"></textarea>
-      </label>
-      <div class="prompt-actions">
-        <button type="button" class="primary" id="promptSave">Save prompts</button>
-        <span id="promptStatus" role="status"></span>
-      </div>
-      <p class="prompt-note">Saved to <code>profiles/erina.yaml</code>; applies to the next call.</p>
-    </section>
     <footer class="sheet-foot" id="setupFoot"></footer>
   </section>
 </div>
@@ -136,39 +117,13 @@
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <footer class="foot chrome">
-  <span>Jev-Interaction</span>
+  <span>Erina</span>
   <span class="sep" aria-hidden="true">·</span>
-  <a href="https://github.com/native-bond-lab/Jev-Interaction" target="_blank" rel="noopener">GitHub</a>
-  <span class="sep" aria-hidden="true">·</span>
-  <span data-i18n="built_on">Built on Jev</span>
-  <span class="providers" id="providers"></span>
+  <a href="https://github.com/arjunindia/realtimevc" target="_blank" rel="noopener">GitHub</a>
 </footer>
 
 <script src="island.js"></script>
 <script src="settings.js"></script>
 <script src="client.js"></script>
-<script>
-(function () {  // rtchat: persona prompt editor (loads/saves profiles/erina.yaml via /api/prompts)
-  const promptEl = document.getElementById('promptText'), mannerEl = document.getElementById('mannerText');
-  const statusEl = document.getElementById('promptStatus'), saveEl = document.getElementById('promptSave');
-  if (!promptEl || !mannerEl || !saveEl) return;
-  function load() {
-    fetch('api/prompts').then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d) => { promptEl.value = d.prompt || ''; mannerEl.value = d.manner || ''; })
-      .catch(() => { statusEl.textContent = 'Could not load prompts.'; });
-  }
-  saveEl.onclick = () => {
-    statusEl.textContent = 'Saving…';
-    fetch('api/prompts', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt: promptEl.value, manner: mannerEl.value }),
-    }).then((r) => (r.ok ? r.json() : Promise.reject(new Error('save failed')))
-      ).then(() => { statusEl.textContent = 'Saved — applies to the next call.'; })
-      .catch(() => { statusEl.textContent = 'Save failed.'; });
-  };
-  load();
-  document.getElementById('settingsToggle').addEventListener('click', () => setTimeout(load, 50));
-})();
-</script>
 </body>
 </html>

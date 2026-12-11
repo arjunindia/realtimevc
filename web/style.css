@@ -403,7 +403,7 @@ body.clean { cursor: none; }
 
 /* rtchat: single persona (Erina) — no picker; prompt editor in Settings. */
 .picker { display: none !important; }
-.prompt-editor { padding: 0 20px 16px; display: grid; gap: 10px; }
+.prompt-editor { display: grid; gap: 10px; }
 .prompt-editor h3 { margin: 0; font-size: 15px; }
 .prompt-editor label { display: grid; gap: 6px; font-size: 13px; color: var(--muted, #9aa3b2); }
 .prompt-editor textarea {

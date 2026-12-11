@@ -544,7 +544,7 @@
   }
   function applyHealth(h) {                                    // on load, and again whenever settings are saved
     health = h;
-    const pr = h.providers || {}; $('providers').textContent = ['llm', 'asr', 'tts'].filter((k) => pr[k]).map((k) => `${k} ${pr[k]}`).join(' · ');
+    const pr = h.providers || {}; const prEl = $('providers'); if (prEl) prEl.textContent = ['llm', 'asr', 'tts'].filter((k) => pr[k]).map((k) => `${k} ${pr[k]}`).join(' · ');
     paintSetup();
   }
 

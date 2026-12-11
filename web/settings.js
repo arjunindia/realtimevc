@@ -15,7 +15,7 @@
       saving: 'Saving…', testing: 'Testing…', ok: 'OK', failed: 'Failed', unsaved: 'Unsaved', set: 'Set', not_set: 'Not set',
       call: 'Call', audio_tags: 'audio tags', plain: 'plain text', preset: 'Timing preset',
       save_failed: 'Could not save', unreachable: 'Server unreachable', key_saved: 'key saved', provider: 'Provider',
-      r_judge: 'Judge', r_llm: 'Language model', r_asr: 'Recognition', r_tts: 'Voice',
+      r_judge: 'Judge', r_llm: 'Language model', r_asr: 'Recognition', r_tts: 'Voice', r_persona: 'Persona',
     },
     zh: {
       title: '配置', done: '完成', readonly: '只读', offline: '服务未连接', loading: '加载中…',
@@ -25,7 +25,7 @@
       saving: '保存中…', testing: '测试中…', ok: '正常', failed: '失败', unsaved: '未保存', set: '已填', not_set: '未填',
       call: '拨打', audio_tags: '音频标签', plain: '纯文本', preset: '时间参数预设',
       save_failed: '保存失败', unreachable: '连不上服务', key_saved: '密钥已保存', provider: '服务商',
-      r_judge: '法官', r_llm: '大模型', r_asr: '识别', r_tts: '合成',
+      r_judge: '法官', r_llm: '大模型', r_asr: '识别', r_tts: '合成', r_persona: 'Persona',
     },
   };
   const EYE = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>';
@@ -127,6 +127,10 @@
   async function load() {
     if (location.protocol === 'file:') { data = null; offline = true; publish(); return; }
     try { data = await api('api/settings'); offline = false; } catch (e) { data = null; offline = true; }
+    if (data && data.steps && !data.steps.some((s) => s.id === 'persona')) {
+      // rtchat: Erina's prompts as a first-class tab, like the model steps.
+      data.steps.push({ id: 'persona', title: 'Persona', title_zh: 'Persona', ready: true, selector: false, providers: [], fields: [] });
+    }
     publish();
   }
   async function runTest(id) {
@@ -319,6 +323,7 @@
     return [h('dl', { class: 'ro' }, rows.map(([k, v, ok]) => [h('dt', { text: k }), h('dd', null, v ? h('code', { text: v }) : h('span', { class: 'tag ' + (ok ? 'go' : 'hold'), text: t(ok ? 'set' : 'not_set') }))]))];
   }
   function summary(st) {
+    if (st.id === 'persona') return 'Erina';
     if (st.id === 'llm') { const f = (n) => field(st, n).value || ''; return f(LLM_MODEL) ? f(LLM_MODEL) + ' · ' + f(BASE).replace(/^https?:\/\//, '').replace(/\/.*$/, '') : ''; }
     const p = st.providers.find((x) => x.name === st.selected); if (!p) return '';
     if (st.id === 'judge') { const m = p.fields.find((f) => !f.secret); return m ? m.value || m.default || p.label : p.label; }
@@ -342,6 +347,27 @@
       out.push(h('div', { class: 'fields' }, h('div', { class: 'field' }, h('label', null, h('span', { text: loc(data.timing, 'title') })), h('div', { class: 'input select' }, sel))));
     }
     return out;
+  }
+  function bodyPersona() {  // rtchat: Erina's prompts, edited via /api/prompts
+    const promptEl = h('textarea', { class: 'prompt-input', rows: 12, spellcheck: 'false', data: { name: 'promptText' } });
+    const mannerEl = h('textarea', { class: 'prompt-input', rows: 5, spellcheck: 'false', data: { name: 'mannerText' } });
+    const statusEl = h('span', { class: 'prompt-status', role: 'status' });
+    fetch('api/prompts').then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => {
+      promptEl.value = d.prompt || ''; mannerEl.value = d.manner || '';
+    }).catch(() => { statusEl.textContent = 'Could not load prompts.'; });
+    const save = h('button', { type: 'button', class: 'primary', text: 'Save prompts', onclick: async () => {
+      statusEl.textContent = 'Saving…';
+      try {
+        const r = await fetch('api/prompts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: promptEl.value, manner: mannerEl.value }) });
+        if (!r.ok) throw new Error('save failed');
+        statusEl.textContent = 'Saved — applies to the next call.';
+      } catch (e) { statusEl.textContent = 'Save failed.'; }
+    } });
+    return [h('div', { class: 'prompt-editor' },
+      h('label', null, 'Persona prompt — what the language model reads', promptEl),
+      h('label', null, 'Manner — what the judge reads (turn-taking habits)', mannerEl),
+      h('div', { class: 'prompt-actions' }, save, statusEl),
+      h('p', { class: 'prompt-note', text: 'Saved to profiles/erina.yaml; applies to the next call.' }))];
   }
 
   // ---------- rendering ----------
@@ -370,6 +396,7 @@
       return;
     }
     if (!data.writable) { box.appendChild(h('button', { type: 'button', class: 'primary', id: 'setupPrimary', text: t('next'), onclick: next })); return; }
+    if (st.id === 'persona') { box.appendChild(h('button', { type: 'button', class: 'primary', id: 'setupPrimary', text: t('next'), onclick: next })); return; }
     const changed = dirty(st).length > 0, testing = !!(r && r.testing) || !!busy;
     if (!changed && st.ready) {
       box.appendChild(h('button', { type: 'button', class: 'ghost', text: t('test'), disabled: testing, onclick: () => runTest(st.id) }));
@@ -401,7 +428,7 @@
     refs();
     if (!data) { if (!offline) body.appendChild(h('p', { class: 'step-empty', text: t('loading') })); foot(); return; }
     const st = step(cur);
-    const kids = !st ? bodyDone() : !data.writable ? bodyReadonly(st) : st.id === 'judge' ? bodyJudge(st) : st.id === 'llm' ? bodyLlm(st) : bodySpeech(st);
+    const kids = !st ? bodyDone() : !data.writable ? bodyReadonly(st) : st.id === 'persona' ? bodyPersona() : st.id === 'judge' ? bodyJudge(st) : st.id === 'llm' ? bodyLlm(st) : bodySpeech(st);
     body.dataset.step = cur;
     if (st) body.appendChild(h('h3', { class: 'step-title' }, loc(st, 'title'), !st.selector && st.id !== 'llm' && prov(st) ? h('span', { class: 'tag', text: prov(st).label }) : null));
     kids.flat(Infinity).forEach((k) => { if (k) body.appendChild(k); });
