@@ -58,7 +58,13 @@ class NanoTtsSynth:
                     import torch
                     tts._voices[self.voice] = torch.load(cand, weights_only=True)
                     break
-        audio = np.asarray(tts(text, voice=self.voice), dtype=np.float32)
+        audio = np.asarray(tts(text, voice=self.voice, speed=float(os.getenv("NANO_TTS_SPEED", "1.0"))), dtype=np.float32)
+        pitch = float(os.getenv("NANO_PITCH_UP", "1.0"))
+        if pitch != 1.0 and audio.size:
+            # Resample-up: pitch and tempo both scale by `pitch`. Compensate tempo
+            # with NANO_TTS_SPEED<1 (e.g. pitch 1.18 + speed 0.9) for a pure raise.
+            n = int(len(audio) / pitch)
+            audio = np.interp(np.arange(n) * pitch, np.arange(len(audio)), audio).astype(np.float32)
         from .echo import register_spoken
         register_spoken(text, len(audio) / SAMPLE_RATE)
         pcm = (np.clip(audio, -1.0, 1.0) * 32767).astype(np.int16)

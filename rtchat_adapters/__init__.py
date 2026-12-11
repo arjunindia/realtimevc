@@ -95,7 +95,9 @@ def register(registry) -> None:
 
     registry.register("tts", "nano", make_tts, [
         registry.Setting("NANO_TTS_MODEL", "Model folder", default="models/nano-edge-tts"),
-        registry.Setting("NANO_TTS_VOICE", "Voice", default="af_heart", hint="af_* / am_* / bf_* / bm_*"),
+        registry.Setting("NANO_TTS_VOICE", "Voice", default="af_heart", hint="af_* / am_* / bf_* / bm_* or a custom pack name"),
+        registry.Setting("NANO_PITCH_UP", "Pitch shift (x)", default="1.0", hint="1.15 = higher pitch, faster too; pair with speed below"),
+        registry.Setting("NANO_TTS_SPEED", "Speed", default="1.0"),
     ], label="nano-edge-tts (local)", speech=lambda: "plain")
 
     # The language model, through a responder that forces thinking off and keeps

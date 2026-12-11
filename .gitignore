@@ -13,3 +13,5 @@ bench-clips/
 voice-blends/*.wav
 
 *.egg-info/
+
+voice-blends/pitch/
