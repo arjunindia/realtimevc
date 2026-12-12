@@ -31,13 +31,6 @@ jobs:
           uv python install 3.11
           uv sync --frozen
 
-      - name: Julia package (editable, needed by the freeze)
-        shell: pwsh
-        run: |
-          .venv\Scripts\hf.exe download SupersonicLabs/Julia-1 --local-dir models\Julia-1 | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw "Julia download failed" }
-          uv pip install -e models\Julia-1
-
       - name: transcribe.cpp native wheels (pinned)
         shell: pwsh
         run: |

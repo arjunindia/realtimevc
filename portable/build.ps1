@@ -5,7 +5,8 @@
 # WRITABLE folder (models/.env/voices are written next to the exe).
 #
 # Requires: uv + the project venv (scripts/setup.ps1). The freeze collects the
-# heavy native stacks (torch/transformers for Julia, transcribe.cpp wheels);
+# native stacks the shipped preset uses (transcribe.cpp wheels, Qt WebEngine;
+# torch/transformers are excluded — the judge runs over HTTP via llama.cpp);
 # if PyInstaller reports a missing hidden import on your machine, add it to
 # $collect below and rerun. This script was written against the dev venv; the
 # from-source launcher (desktop/app.py) is the reference behavior.
@@ -19,14 +20,8 @@ $ErrorActionPreference = 'Continue'
 
 uv pip install pyinstaller 2>&1 | Select-Object -Last 1
 if ($LASTEXITCODE -ne 0) { throw "pyinstaller install failed" }
-# CPU torch: the lock's PyPI wheel bundles CUDA (~5 GB installed); Julia runs
-# on CPU, so force the CPU wheel before freezing (much smaller artifact).
-uv pip install --force-reinstall "torch==2.15.0" --index-url https://download.pytorch.org/whl/cpu 2>&1 | Select-Object -Last 1
-if ($LASTEXITCODE -ne 0) { throw "CPU torch install failed" }
-# The CUDA wheel's nvidia-* companion packages stay orphaned after the CPU
-# reinstall and PyInstaller would bundle ~700 MB of unused CUDA libraries.
-$nv = (uv pip list 2>$null | Select-String -Pattern '^nvidia-').Line | ForEach-Object { ($_ -split '\s+')[0] }
-if ($nv) { uv pip uninstall $nv 2>&1 | Select-Object -Last 1 }
+# No torch handling needed: the freeze excludes torch/transformers entirely
+# (judge runs over HTTP via the GGUF decision server; see $exclude below).
 $pyi = ".venv\Scripts\pyinstaller.exe"
 
 $collect = @(
@@ -45,7 +40,17 @@ $collect = @(
     '--collect-all', 'sentencepiece',
     '--hidden-import', 'uvicorn'
 )
-& $pyi --noconfirm --clean --onedir --windowed --name ErinaRTChat @collect `
+# Slim freeze: the shipped preset judges via the GGUF decision server (HTTP),
+# so torch/transformers/kernels/`julia` are excluded entirely (asr4all also
+# unavailable in frozen builds; its registration is ImportError-guarded).
+$exclude = @(
+    '--exclude-module', 'torch',
+    '--exclude-module', 'transformers',
+    '--exclude-module', 'kernels',
+    '--exclude-module', 'accelerate',
+    '--exclude-module', 'julia'
+)
+& $pyi --noconfirm --clean --onedir --windowed --name ErinaRTChat @collect @exclude `
     --distpath dist --workpath build\pyi desktop\app.py
 if ($LASTEXITCODE -ne 0) { throw "pyinstaller failed" }
 $ErrorActionPreference = 'Stop'

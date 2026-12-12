@@ -23,7 +23,6 @@ def _paces():
 
 
 def register(registry) -> None:
-    from .asr4all import make_asr
     from .julia_judge import make_judge
     from .nano_tts import make_tts
     from .parakeet import make_parakeet, warm as parakeet_warm
@@ -54,11 +53,16 @@ def register(registry) -> None:
         from .raven_tts import make_raven_tts
         _later(lambda: make_raven_tts()._render("Ready."), 20, "raven-warm")
 
-    registry.register("asr", "asr4all", make_asr, [
-        registry.Setting("ASR4ALL_MODEL", "Model folder", default="models/asr4all-l"),
-        registry.Setting("ASR4ALL_COMMIT_CHUNK", "Commit chunk (frames @25 Hz)", default="16"),
-        registry.Setting("ASR4ALL_RIGHT_CTX", "Right context (frames)", default="4"),
-    ], label="asr4all-l (local)")
+    try:  # optional ASR: needs torch+transformers (absent in the slim portable build)
+        from .asr4all import make_asr
+
+        registry.register("asr", "asr4all", make_asr, [
+            registry.Setting("ASR4ALL_MODEL", "Model folder", default="models/asr4all-l"),
+            registry.Setting("ASR4ALL_COMMIT_CHUNK", "Commit chunk (frames @25 Hz)", default="16"),
+            registry.Setting("ASR4ALL_RIGHT_CTX", "Right context (frames)", default="4"),
+        ], label="asr4all-l (local)")
+    except ImportError:
+        pass
 
     registry.register("asr", "parakeet", make_parakeet, [
         registry.Setting("PARAKEET_MODEL", "Model file", default="models/nemotron-streaming/nemotron-speech-streaming-en-0.6b-Q8_0.gguf"),
