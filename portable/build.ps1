@@ -23,10 +23,14 @@ if ($LASTEXITCODE -ne 0) { throw "pyinstaller install failed" }
 # on CPU, so force the CPU wheel before freezing (much smaller artifact).
 uv pip install --force-reinstall "torch==2.15.0" --index-url https://download.pytorch.org/whl/cpu 2>&1 | Select-Object -Last 1
 if ($LASTEXITCODE -ne 0) { throw "CPU torch install failed" }
+# The CUDA wheel's nvidia-* companion packages stay orphaned after the CPU
+# reinstall and PyInstaller would bundle ~700 MB of unused CUDA libraries.
+$nv = (uv pip list 2>$null | Select-String -Pattern '^nvidia-').Line | ForEach-Object { ($_ -split '\s+')[0] }
+if ($nv) { uv pip uninstall $nv 2>&1 | Select-Object -Last 1 }
 $pyi = ".venv\Scripts\pyinstaller.exe"
 
 $collect = @(
-    '--collect-submodules', 'jev_interaction',
+    '--collect-all', 'jev_interaction',
     '--collect-submodules', 'rtchat_adapters',
     '--collect-submodules', 'transformers',
     '--collect-submodules', 'kernels',
@@ -57,7 +61,10 @@ Copy-Item .env.example "$out\" -Force
 if (Test-Path vendor\llama.cpp\llama-server.exe) {
     robocopy vendor\llama.cpp "$out\vendor\llama.cpp" /E /NFL /NDL | Out-Null
 }
-Write-Host "Built $out - zipping (this can take a while)..."
+Write-Host "Built $out - trimming unused binaries, then zipping..."
+Remove-Item "$out\_internal\PyQt6\Qt6\translations" -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item "$out\_internal\transcribe_cpp_native_cu12\_native\ggml-cuda.dll" -Force -ErrorAction SilentlyContinue
+Get-ChildItem "$out\_internal\transcribe_cpp_native_cu12\_native\cudart*" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 Compress-Archive -Path "$out\*" -DestinationPath "dist\ErinaRTChat-portable.zip" -Force
 Write-Host "Done: dist\ErinaRTChat-portable.zip"
 Write-Host "Note: web\raven browser-engine models (165 MB) are NOT bundled; run scripts\prepare_raven_web.ps1 inside the extracted folder if you enable RAVEN_BROWSER=1."

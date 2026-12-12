@@ -119,7 +119,7 @@ def _log_error(where: str, exc: BaseException) -> None:
     try:
         with open(ROOT / "app-error.log", "a", encoding="utf-8") as f:
             f.write(f"\n=== {where} {time.strftime('%H:%M:%S')} ===\n")
-            traceback.print_exception(exc)
+            f.write(traceback.format_exc())
     except Exception:  # noqa: BLE001 - logging must never mask the real error
         pass
 
