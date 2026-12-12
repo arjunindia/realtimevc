@@ -33,17 +33,13 @@ $collect = @(
     '--collect-all', 'transcribe_cpp',
     '--collect-all', 'transcribe_cpp_native_cu12',
     '--collect-all', 'ten_vad',
-    '--collect-all', 'pythonnet',
     '--collect-all', 'webview',
-    '--collect-all', 'PyQt6',
     '--hidden-import', 'PyQt6.QtWebEngineWidgets',
-    '--collect-submodules', 'clr',
     '--copy-metadata', 'rtchat',
     '--copy-metadata', 'jev-interaction',
     '--copy-metadata', 'transformers',
     '--collect-all', 'sentencepiece',
-    '--hidden-import', 'uvicorn',
-    '--hidden-import', 'webview.platforms.winforms'
+    '--hidden-import', 'uvicorn'
 )
 & $pyi --noconfirm --clean --onedir --windowed --name ErinaRTChat @collect `
     --distpath dist --workpath build\pyi desktop\app.py

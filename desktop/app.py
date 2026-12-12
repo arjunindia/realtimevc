@@ -113,6 +113,17 @@ def _load_env_file() -> None:
         os.environ[key.strip()] = value
 
 
+def _log_error(where: str, exc: BaseException) -> None:
+    import traceback
+
+    try:
+        with open(ROOT / "app-error.log", "a", encoding="utf-8") as f:
+            f.write(f"\n=== {where} {time.strftime('%H:%M:%S')} ===\n")
+            traceback.print_exception(exc)
+    except Exception:  # noqa: BLE001 - logging must never mask the real error
+        pass
+
+
 def _start_llama() -> subprocess.Popen:
     exe = ROOT / "vendor/llama.cpp/llama-server.exe"
     model = ROOT / "models/offline-girlfriend-1.7b/my-offline-girlfriend-1.7B-Q4_K_M.gguf"
@@ -124,15 +135,27 @@ def _start_llama() -> subprocess.Popen:
 
 
 def _start_server() -> None:
-    from rtchat_adapters import server_main as sm
-    sm._install_patches()
-    from jev_interaction.server import app as appmod
-    sm._add_prompt_routes(appmod.app)
-    import uvicorn
-    uvicorn.run(appmod.app, host="127.0.0.1", port=8080, log_level="warning")
+    try:
+        from rtchat_adapters import server_main as sm
+        sm._install_patches()
+        from jev_interaction.server import app as appmod
+        sm._add_prompt_routes(appmod.app)
+        import uvicorn
+        uvicorn.run(appmod.app, host="127.0.0.1", port=8080, log_level="warning")
+    except BaseException as e:  # noqa: BLE001 - a daemon thread must not die silently
+        _log_error("server", e)
+        _progress(100, 100, f"Server error (see app-error.log): {e}")
 
 
 def _bootstrap() -> None:
+    try:
+        _bootstrap_inner()
+    except BaseException as e:  # noqa: BLE001 - surface failures in the window + log
+        _log_error("bootstrap", e)
+        _progress(100, 100, f"Startup error (see app-error.log): {e}")
+
+
+def _bootstrap_inner() -> None:
     import httpx
 
     from desktop.first_run import download_all
