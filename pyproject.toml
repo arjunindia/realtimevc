@@ -83,3 +83,4 @@ exclude = [
 [tool.pycrucible.env]
 PYTHONUTF8 = "1"
 QT_API = "pyqt6"
+RTCHAT_PORTABLE = "1"

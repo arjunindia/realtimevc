@@ -91,6 +91,26 @@ window.setProgress = (pct, label) => {
 </script></body></html>"""
 
 _window = None
+_CHILDREN: list[subprocess.Popen] = []
+_DETACHED = (getattr(subprocess, "DETACHED_PROCESS", 0x8) | getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)) \
+    if os.name == "nt" else 0
+
+
+def _terminate_children() -> None:
+    for proc in _CHILDREN:
+        try:
+            if proc.poll() is None:
+                proc.terminate()
+        except Exception:  # noqa: BLE001
+            pass
+    for proc in _CHILDREN:
+        try:
+            proc.wait(timeout=3)
+        except Exception:  # noqa: BLE001
+            try:
+                proc.kill()
+            except Exception:  # noqa: BLE001
+                pass
 
 
 def _progress(done: int, total: int, label: str) -> None:
@@ -160,10 +180,12 @@ def _start_llama() -> subprocess.Popen:
     exe = ROOT / "vendor/llama.cpp/llama-server.exe"
     model = ROOT / "models/offline-girlfriend-1.7b/my-offline-girlfriend-1.7B-Q4_K_M.gguf"
     log = open(ROOT / "llama.log", "ab")
-    return subprocess.Popen(
+    proc = subprocess.Popen(
         [str(exe), "-m", str(model), "-a", "erina-llm", "--port", "8081",
          "-ngl", "99", "-c", "8192", "--jinja", "--min-p", "0", "-fa", "on"],
-        cwd=ROOT, stdout=log, stderr=log)
+        cwd=ROOT, stdout=log, stderr=log, creationflags=_DETACHED)
+    _CHILDREN.append(proc)
+    return proc
 
 
 def _start_judge_llama() -> None:
@@ -175,10 +197,10 @@ def _start_judge_llama() -> None:
         return
     exe = ROOT / "vendor/llama.cpp/llama-server.exe"
     log = open(ROOT / "judge.log", "ab")
-    subprocess.Popen(
+    _CHILDREN.append(subprocess.Popen(
         [str(exe), "-m", str(gguf), "--port", "8099", "-ngl", "99", "--host", "127.0.0.1",
          "--batch-size", "2048", "--ubatch-size", "2048"],  # Jev turn requests exceed the 512 default
-        cwd=ROOT, stdout=log, stderr=log)
+        cwd=ROOT, stdout=log, stderr=log, creationflags=_DETACHED))
 
 
 def _start_server() -> None:
@@ -263,6 +285,13 @@ def main() -> None:
     _window = webview.create_window(
         "Erina — rtchat", html=SETUP_HTML, width=1100, height=780, min_size=(900, 620),
         frameless=True, js_api=_WindowApi())
+    _window.events.closed += _terminate_children
+    if os.getenv("RTCHAT_PORTABLE") == "1" and os.name == "nt":
+        try:  # hide the runner console; the app window is the interface
+            import ctypes
+            ctypes.windll.kernel32.ShowWindow(ctypes.windll.kernel32.GetConsoleWindow(), 0)
+        except Exception:  # noqa: BLE001
+            pass
     threading.Thread(target=_bootstrap, daemon=True, name="first-run").start()
     # Backend order: WinForms/WebView2 first (Chromium mic enumeration works —
     # QtWebEngine often sees no input device on Windows). Qt is the fallback
@@ -271,6 +300,8 @@ def main() -> None:
         webview.start()
     except Exception:
         webview.start(gui="qt")
+    finally:
+        _terminate_children()
 
 
 if __name__ == "__main__":
