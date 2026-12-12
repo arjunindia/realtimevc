@@ -64,6 +64,20 @@ def _add_prompt_routes(app) -> None:
     async def get_prompts():
         return _load()
 
+    @app.get("/api/voices")
+    async def list_voices():
+        """Clone-voice stems Raven can pick from (Settings -> Voice -> Clone voice)."""
+        out = []
+        roots = [_REPO / "voices", _REPO / "voice-blends",
+                 _REPO / "tools" / "pocket-tts-raven" / "voices"]
+        for root in roots:
+            if root.is_dir():
+                for pat in ("*.wav", "*.mp3", "*.flac", "*.ogg"):
+                    for f in sorted(root.glob(pat)):
+                        out.append({"name": f.stem, "file": f.name,
+                                    "folder": str(root.relative_to(_REPO))})
+        return out
+
     @app.post("/api/prompts")
     async def post_prompts(request: Request):
         from jev_interaction.server import app as _appmod

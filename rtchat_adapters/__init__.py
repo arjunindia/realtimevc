@@ -49,6 +49,9 @@ def register(registry) -> None:
     parakeet_warm(Path(_warm_path), "Vulkan0")
     _later(make_judge().warm, 8, "julia-warm")
     _later(lambda: make_tts()._render("Ready."), 20, "tts-warm")
+    if (os.getenv("TTS_PROVIDER") or "").lower() == "raven":
+        from .raven_tts import make_raven_tts
+        _later(lambda: make_raven_tts()._render("Ready."), 20, "raven-warm")
 
     registry.register("asr", "asr4all", make_asr, [
         registry.Setting("ASR4ALL_MODEL", "Model folder", default="models/asr4all-l"),
@@ -100,6 +103,14 @@ def register(registry) -> None:
         registry.Setting("NANO_PITCH_MODE", "Pitch method: resample | psola", default="resample"),
         registry.Setting("NANO_TTS_SPEED", "Speed", default="1.0"),
     ], label="nano-edge-tts (local)", speech=lambda: "plain")
+
+    from .raven_tts import make_raven_tts
+    registry.register("tts", "raven", make_raven_tts, [
+        registry.Setting("RAVEN_VOICE", "Clone voice", default="erina",
+                         hint="Name in voices/ (e.g. erina) or a wav/mp3 path; applies to the next line"),
+        registry.Setting("RAVEN_TEMPERATURE", "Temperature", default="0.7"),
+        registry.Setting("RAVEN_LSD_STEPS", "LSD steps", default="1"),
+    ], label="PocketTTS-RAVEN clone (local)", speech=lambda: "plain")
 
     # The language model, through a responder that forces thinking off and keeps
     # reasoning out of the spoken lines (see responder.py). Replaces the built-in

@@ -76,6 +76,7 @@ policies:
       finish_first: 0.15
 voices:
   nano: af_erina1
+  raven: erina
 display:
   title: Erina
   title_zh: 艾莉娜

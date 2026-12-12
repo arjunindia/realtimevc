@@ -21,6 +21,10 @@ dependencies = [
     "safetensors>=0.5",
     # SmartTurn sound model (optional node) and audio IO.
     "onnxruntime>=1.17",
+    # PocketTTS-RAVEN clone TTS: sentencepiece tokenizer + scipy resampling of
+    # reference clips (any sample rate) in its ONNX driver.
+    "sentencepiece",
+    "scipy",
     "soundfile",
     "huggingface_hub>=0.20",
     # Whistle ASR (optional provider; native wheels per platform).
