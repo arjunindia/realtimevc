@@ -46,6 +46,8 @@ JEV_PRESET=rtchat
 JEV_SOUND_RULE=or
 JULIA_MODEL=models/Julia-1
 JULIA_CPU_THREADS=4
+JEV_URL=http://127.0.0.1:8099/v1/systemone
+JEV_API_KEY=local
 HF_HUB_OFFLINE=1
 TRANSFORMERS_OFFLINE=1
 LLM_BASE_URL=http://127.0.0.1:8081/v1
@@ -134,6 +136,21 @@ def _start_llama() -> subprocess.Popen:
         cwd=ROOT, stdout=log, stderr=log)
 
 
+def _start_judge_llama() -> None:
+    """Decision-model server (Julia-1 GGUF) when JEV_URL points at it."""
+    if not (os.getenv("JEV_URL") or "").strip():
+        return
+    gguf = ROOT / "models/julia-gguf/Julia-1-Q8_0.gguf"
+    if not gguf.is_file():
+        return
+    exe = ROOT / "vendor/llama.cpp/llama-server.exe"
+    log = open(ROOT / "judge.log", "ab")
+    subprocess.Popen(
+        [str(exe), "-m", str(gguf), "--port", "8099", "-ngl", "99", "--host", "127.0.0.1",
+         "--batch-size", "2048", "--ubatch-size", "2048"],  # Jev turn requests exceed the 512 default
+        cwd=ROOT, stdout=log, stderr=log)
+
+
 def _start_server() -> None:
     try:
         from rtchat_adapters import server_main as sm
@@ -168,6 +185,7 @@ def _bootstrap_inner() -> None:
     _load_env_file()
     _progress(100, 100, f"Downloads ready ({result['downloaded']} files). Starting Erina…")
     _start_llama()
+    _start_judge_llama()
     threading.Thread(target=_start_server, daemon=True, name="rtchat-server").start()
     deadline = time.time() + 300
     while time.time() < deadline:

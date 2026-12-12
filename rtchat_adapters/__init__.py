@@ -47,7 +47,8 @@ def register(registry) -> None:
         (os.getenv("ASR_PROVIDER") or "").lower(),
         os.getenv("PARAKEET_MODEL", "models/nemotron-streaming/nemotron-speech-streaming-en-0.6b-Q8_0.gguf"))
     parakeet_warm(Path(_warm_path), "Vulkan0")
-    _later(make_judge().warm, 8, "julia-warm")
+    if not (os.getenv("JEV_URL") or "").strip():  # JEV_URL set -> HTTP judge (llama.cpp decision model)
+        _later(make_judge().warm, 8, "julia-warm")
     _later(lambda: make_tts()._render("Ready."), 20, "tts-warm")
     if (os.getenv("TTS_PROVIDER") or "").lower() == "raven":
         from .raven_tts import make_raven_tts
@@ -126,7 +127,8 @@ def register(registry) -> None:
 
     # The judge node has a single built-in provider named "jev"; replacing it keeps the
     # engine's default wiring (no JUDGE_PROVIDER setting exists) while running Julia-1 locally.
-    registry.register("judge", "jev", make_judge, [
-        registry.Setting("JULIA_MODEL", "Model folder", default="models/Julia-1"),
-        registry.Setting("JULIA_CPU_THREADS", "CPU threads", default="8"),
-    ], label="Julia-1 (local)")
+    if not (os.getenv("JEV_URL") or "").strip():  # else upstream's built-in JevClient (HTTP /v1/systemone)
+        registry.register("judge", "jev", make_judge, [
+            registry.Setting("JULIA_MODEL", "Model folder", default="models/Julia-1"),
+            registry.Setting("JULIA_CPU_THREADS", "CPU threads", default="8"),
+        ], label="Julia-1 (local)")

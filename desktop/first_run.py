@@ -53,7 +53,8 @@ def build_items(root: pathlib.Path) -> list[dict]:
 
     hf("felipemarts/my-offline-girlfriend-1.7B-GGUF", "models/offline-girlfriend-1.7b",
        [("my-offline-girlfriend-1.7B-Q4_K_M.gguf", None)], label="Language model (Erina, 1.7B)")
-    hf("SupersonicLabs/Julia-1", "models/Julia-1", label="Julia-1 judge")
+    hf("ggml-org/Julia-1-GGUF", "models/julia-gguf",
+       [("Julia-1-Q8_0.gguf", None)], label="Julia-1 judge (GGUF, llama.cpp /v1/systemone)")
     hf("handy-computer/cohere-transcribe-2.0-nano-gguf", "models/cohere-nano",
        [("cohere-transcribe-2.0-nano-Q8_0.gguf", None)], label="Cohere ASR")
     hf("drmhse/nano-edge-tts-standalone", "models/nano-edge-tts",
