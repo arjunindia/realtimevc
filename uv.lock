@@ -1865,6 +1865,27 @@ wheels = [
 ]
 
 [[package]]
+name = "ptts"
+version = "0.8.5"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/20/b3/b0d135eb40e477d23bccafda9d10bfa577cc57f1b399835da9c521ba497a/ptts-0.8.5.tar.gz", hash = "sha256:be9d691ef4495c0a4bbf1deb09eddf1d540d70f35c5a1af01b9956e6846bdb5f", size = 475175, upload-time = "2026-12-11T13:14:53.151Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c6/69/f7d8e53ffaca39c60c993bf6ed64c325be6c0356dcdee7762de9e5445b0b/ptts-0.8.5-cp39-abi3-macosx_10_12_x86_64.whl", hash = "sha256:3180b7a5320073031cd8c3d875a1b6714f7cd7a265e023366a5257347e735da1", size = 8381200, upload-time = "2026-12-11T13:14:39.479Z" },
+    { url = "https://files.pythonhosted.org/packages/52/8a/c54beb3aeab86d19ccada9b8085ca2bc53b6ece68135adf9f37f15f0f965/ptts-0.8.5-cp39-abi3-macosx_11_0_arm64.whl", hash = "sha256:8f3a5ba951e956a7f6cc89c4eab610fabf0dc1e8652f280ed720495438dbada0", size = 8121565, upload-time = "2026-12-11T13:14:41.414Z" },
+    { url = "https://files.pythonhosted.org/packages/c6/11/b717a3e78ebe06da263b71e0e52a510de84fd9ffedd5078aaf25d945b612/ptts-0.8.5-cp39-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:aeee3ff952d443000cc927742d073c99a65c05a28facf9987d59cd3a77e977eb", size = 8143089, upload-time = "2026-12-11T13:14:42.851Z" },
+    { url = "https://files.pythonhosted.org/packages/45/ef/d6e49dd750ce122b151e9e8e381d535726a804e3ebd8354ab3957e42ce75/ptts-0.8.5-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:21774eaaefb68a972b2472a8e7984492b6a580c560b1387862b96b35908b2280", size = 9051398, upload-time = "2026-12-11T13:14:44.298Z" },
+    { url = "https://files.pythonhosted.org/packages/3c/9f/611a7be78f18e9ab5b396fd64bc27370666d3abb45bc22b4539272076de7/ptts-0.8.5-cp39-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:3a1b55ffc24a969d0474f6eccefe5214864d3d093c8563c1d32cdd5ddc63b89d", size = 8321451, upload-time = "2026-12-11T13:14:46.253Z" },
+    { url = "https://files.pythonhosted.org/packages/b0/c7/01dc727dd1af855a16eaa7d73d503c8ca34137ae295fae39712b476f044d/ptts-0.8.5-cp39-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:9526934eb9af231bea03eed86d798af2c58a8f3d1a4278bfc30d480eca741078", size = 9080083, upload-time = "2026-12-11T13:14:47.692Z" },
+    { url = "https://files.pythonhosted.org/packages/ba/67/6f4818edf2b23b34503827733157c0cbfe28ba9572db67d275ab9b125b58/ptts-0.8.5-cp39-abi3-win_amd64.whl", hash = "sha256:8290b43f06a52305aafc10f94e53882e207c07181f0d317d9176eab0d069e785", size = 8428960, upload-time = "2026-12-11T13:14:49.524Z" },
+    { url = "https://files.pythonhosted.org/packages/02/82/960466b09cb84467ef83c6ff2384a3689137d21e0f4e694535dcde1179b7/ptts-0.8.5-cp39-abi3-win_arm64.whl", hash = "sha256:105d9e85324b9c036223896ee2ccc3b4c268dd36fbe140c5a9544d73cc143acb", size = 7901179, upload-time = "2026-12-11T13:14:52.052Z" },
+]
+
+[[package]]
 name = "pycparser"
 version = "3.11"
 source = { registry = "https://pypi.org/simple" }
@@ -2899,6 +2920,7 @@ dependencies = [
     { name = "kernels" },
     { name = "onnxruntime", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "onnxruntime", version = "1.32.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+    { name = "ptts" },
     { name = "pyqt6" },
     { name = "pyqt6-webengine" },
     { name = "pywebview" },
@@ -2923,6 +2945,7 @@ requires-dist = [
     { name = "jev-interaction", extras = ["server"], specifier = ">=0.3,<0.4" },
     { name = "kernels", specifier = ">=0.10.2,<0.11" },
     { name = "onnxruntime", specifier = ">=1.17" },
+    { name = "ptts" },
     { name = "pyqt6" },
     { name = "pyqt6-webengine" },
     { name = "pywebview" },

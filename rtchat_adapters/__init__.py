@@ -52,6 +52,9 @@ def register(registry) -> None:
     if (os.getenv("TTS_PROVIDER") or "").lower() == "raven":
         from .raven_tts import make_raven_tts
         _later(lambda: make_raven_tts()._render("Ready."), 20, "raven-warm")
+    if (os.getenv("TTS_PROVIDER") or "").lower() == "phonon":
+        from .phonon_tts import make_phonon_tts
+        _later(lambda: make_phonon_tts()._render("Ready."), 20, "phonon-warm")
 
     try:  # optional ASR: needs torch+transformers (absent in the slim portable build)
         from .asr4all import make_asr
@@ -108,6 +111,14 @@ def register(registry) -> None:
         registry.Setting("NANO_PITCH_MODE", "Pitch method: resample | psola", default="resample"),
         registry.Setting("NANO_TTS_SPEED", "Speed", default="1.0"),
     ], label="nano-edge-tts (local)", speech=lambda: "plain")
+
+    from .phonon_tts import make_phonon_tts
+    registry.register("tts", "phonon", make_phonon_tts, [
+        registry.Setting("PHONON_VOICE", "Voice", default="default",
+                         hint="default, a catalog voice name, or a stem in voices/ (e.g. phonon-clone)"),
+        registry.Setting("PHONON_QUANT", "Quantization", default="q8_0"),
+        registry.Setting("PHONON_LANG", "Language", default="en"),
+    ], label="Phonon (local, xn-ptts)", speech=lambda: "plain")
 
     from .raven_tts import make_raven_tts
     registry.register("tts", "raven", make_raven_tts, [

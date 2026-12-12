@@ -39,6 +39,7 @@ $collect = @(
     '--collect-all', 'transcribe_cpp',
     '--collect-all', 'transcribe_cpp_native_cu12',
     '--collect-all', 'ten_vad',
+    '--collect-all', 'ptts',
     '--collect-all', 'webview',
     '--hidden-import', 'PyQt6.QtWebEngineWidgets',
     '--copy-metadata', 'rtchat',

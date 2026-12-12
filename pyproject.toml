@@ -35,6 +35,8 @@ dependencies = [
     "PyQt6",
     "PyQt6-WebEngine",
     "qtpy",
+    # Phonon TTS (xn-ptts Rust runtime, wheels; no torch).
+    "ptts",
     # transcribe.cpp (Nemotron/Moonshine/Cohere ASR) is installed by scripts/setup.*
     # from pinned release wheels: PyPI names differ per platform and the CUDA wheel
     # is not resolvable for every platform from one constraint.
