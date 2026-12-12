@@ -41,7 +41,7 @@ os.environ.setdefault("QT_API", "pyqt6")
 PRESET_ENV = """\
 # Erina (rtchat) preset: local stack, no API keys anywhere.
 ASR_PROVIDER=cohere
-TTS_PROVIDER=nano
+TTS_PROVIDER=phonon
 JEV_PRESET=rtchat
 JEV_SOUND_RULE=or
 JULIA_MODEL=models/Julia-1
@@ -63,6 +63,8 @@ RAVEN_VOICE=erina
 RAVEN_TEMPERATURE=0.7
 RAVEN_LSD_STEPS=1
 RAVEN_BROWSER=0
+PHONON_VOICE=phonon-clone2
+PHONON_QUANT=q8_0
 """
 
 SETUP_HTML = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>
