@@ -77,7 +77,7 @@ policies:
 voices:
   nano: af_erina1
   raven: erina
-  phonon: phonon-clone
+  phonon: phonon-clone2
 display:
   title: Erina
   title_zh: 艾莉娜
