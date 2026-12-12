@@ -4,28 +4,41 @@ A fully local, full-duplex voice chat: Gemini/OpenAI-style callable-agent conver
 zero API keys. Built on [Jev-Interaction](https://github.com/native-bond-lab/Jev-Interaction)
 (server, session engine and browser page unchanged) with local adapters for every node.
 
+## Screenshots
+
+| Idle | Listening — the judge chip shows its live decision |
+|---|---|
+| ![Erina idle screen with the call orb](docs/screenshots/01-idle.png) | ![Listening state with a carry_on decision chip and live captions](docs/screenshots/02-listening.png) |
+
+![Speaking state with live captions](docs/screenshots/03-speaking.png)
+
+<sub>Speaking, with live captions. The window is the frameless desktop app; the same UI runs in a browser tab.</sub>
+
 ## The stack
 
 | node | model | where |
 |---|---|---|
-| speech recognition | [nemotron-speech-streaming-en-0.6b](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) Q8 via [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp), cache-aware streaming | RTX 2050 (Vulkan) |
-| turn-taking judge | [Julia-1](https://huggingface.co/SupersonicLabs/Julia-1) (144M decision model) | CPU |
-| language model | [Model](https://huggingface.co/felipemarts/my-offline-girlfriend-1.7B-GGUF) Q4_K_M (LFM3 finetune) | RTX 2050 (CUDA) |
-| speech synthesis | [nano-edge-tts](https://huggingface.co/drmhse/nano-edge-tts-standalone) (3.3M, Kokoro distillation) | CPU |
+| speech recognition | [Cohere Transcribe 2.0 Nano](https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf) Q8 via [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) (segment ASR; Nemotron streaming alternative) | RTX 2050 (Vulkan) |
+| turn-taking judge | [Julia-1 GGUF](https://huggingface.co/ggml-org/Julia-1-GGUF) decision model via llama.cpp `/v1/systemone` (in-process torch Julia-1 alternative) | RTX 2050 / CPU |
+| language model | [my-offline-girlfriend-1.7B](https://huggingface.co/felipemarts/my-offline-girlfriend-1.7B-GGUF) Q4_K_M (LFM3 finetune) | RTX 2050 (CUDA) |
+| speech synthesis | [Phonon 31m](https://huggingface.co/gradium/phonon-31m-en) ([xn-ptts](https://github.com/gradium-ai/xn-ptts) Rust runtime; cloned Studio voice by default, nano-edge-tts alternative) | CPU |
 
 English only (ASR and TTS are English models). Persona: `profiles/erina.yaml`.
 
-`parakeet-unified-en-0.6b` (buffered streaming) and `asr4all-l` (97M) are still registered
-as alternative ASR providers (`ASR_PROVIDER=parakeet` with `PARAKEET_MODEL` pointing at the
-unified GGUF, or `ASR_PROVIDER=asr4all`); Nemotron is the default because its cache-aware
-streaming costs ~25 ms per 200 ms frame instead of re-encoding a 5.6 s window per chunk.
+Cohere is the default ASR (most accurate in our tests); Nemotron streaming
+(`ASR_PROVIDER=nemotron`), `parakeet-unified-en-0.6b`, Moonshine and `asr4all-l` remain
+registered alternatives. The judge defaults to the GGUF decision server
+(`JEV_URL=http://127.0.0.1:8099/v1/systemone`); unset it to fall back to the in-process
+torch Julia-1. TTS defaults to Phonon; `TTS_PROVIDER=nano` selects nano-edge-tts
+(Kokoro voices, `voices.nano` in the persona, custom voicepacks in `voice-blends/`).
 
 ## Layout
 
 ```
-rtchat_adapters/   the three local providers, registered via jev_interaction.adapters
+rtchat_adapters/   local providers (ASR/TTS/judge/LLM), registered via jev_interaction.adapters
+desktop/           portable app launcher (window + first-run downloads)
 profiles/          Erina, the persona (prompt for the LLM, manner for the judge)
-scripts/           start_llm.ps1, run.ps1, smoke_call.py, bench_judge.py
+scripts/           start_llm.ps1, start_judge.ps1, run.ps1, smoke_call.py, bench_*.py
 models/            downloaded weights (not source)
 vendor/llama.cpp/  llama-server (CUDA build)
 .env               provider selection and model paths
@@ -78,8 +91,11 @@ A headless call (send a WAV as the microphone, print the replies):
 
 ## Changing things
 
-- **Voice:** `NANO_TTS_VOICE` in `.env` or `voices.nano` in the persona (Kokoro voices:
-  `af_*`/`am_*` American, `bf_*`/`bm_*` British; `af_heart`, `af_bella`, `af_nicole` are good starts).
+- **Voice:** Phonon by default (`PHONON_VOICE` in `.env` or `voices.phonon` in the
+  persona — a checkpoint/catalog voice name, or a `.safetensors` stem in `voices/`,
+  e.g. cloned in Gradium Studio). Switch with `TTS_PROVIDER=nano` for nano-edge-tts
+  (`NANO_TTS_VOICE`, Kokoro `af_*`/`am_*`/`bf_*`/`bm_*`; `af_heart`, `af_bella`, `af_nicole`
+  are good starts), or `TTS_PROVIDER=raven` for the PocketTTS-RAVEN clone runtime.
 - **Language model:** any OpenAI-compatible server. Change `-m`/`-a` in `scripts/start_llm.ps1`
   and `LLM_MODEL` in `.env`. A bigger model (e.g. MiniCPM5-15B Q4) also works if you accept
   much slower replies on this hardware.
@@ -88,29 +104,33 @@ A headless call (send a WAV as the microphone, print the replies):
 
 ## Desktop / portable app
 
-`desktop/app.py` runs the same stack in a native window (pywebview/WebView2)
-instead of a browser tab. On first launch it downloads everything the preset
-needs (LLM, Julia judge, Cohere ASR, nano-tts, llama.cpp, Raven runtime) with
-an in-window progress page, writes the preset `.env`, then boots the servers
-and loads the normal UI. From source:
+`desktop/app.py` runs the same stack in a native frameless window (pywebview;
+custom titlebar with minimize/maximize/close) instead of a browser tab. On
+first launch it downloads everything the preset needs (LLM, Julia GGUF judge,
+Cohere ASR, Phonon/nano-tts, llama.cpp, Raven runtime) with an in-window
+progress page, writes the preset `.env`, autostarts the LLM and judge servers,
+then loads the normal UI. From source:
 
 ```powershell
 uv run python desktop/app.py   # or .venv\Scripts\python.exe desktop\app.py
 ```
 
-For a distributable build, `portable/build.ps1` freezes it with PyInstaller
-(`--windowed`, onedir) and zips `dist\ErinaRTChat\` — extract anywhere
-writable; models download next to the exe on first launch. Windows 10 may
-need the Microsoft Edge WebView2 runtime installed.
+Releases are built by [.github/workflows/build-portable.yml](.github/workflows/build-portable.yml)
+with [PyCrucible](https://github.com/razorblade23/PyCrucible): a ~7 MB
+`ErinaRTChat.exe` embedding uv + the sources. Extract it anywhere writable and
+run it — first launch uv-syncs dependencies and downloads models next to the
+exe (progress in-window); later launches start instantly. Windows 10 may need
+the Microsoft Edge WebView2 runtime. (`portable/build.ps1` remains as an
+alternative PyInstaller freeze.)
 
 ## Known limits
 
 - English only.
-- The judge (Julia-1, CPU) takes ~3–4 s for the engine's full turn request (a dozen
-  questions over the call state). The turn is therefore decided by the SmartTurn sound
-  model when it is confident (`JEV_SOUND_RULE=or`), so the reply is not held back; the
-  judge's answer lands in the background. The first decision after server start also
-  waits for the model to load (~20 s, warmed in the background at startup).
+- The judge's full turn request (a dozen questions over the call state) is the slow
+  path on CPU: the GGUF decision server answers it in well under a second warm, while
+  the in-process torch Julia-1 needs ~3–4 s. Either way the turn is decided by the
+  SmartTurn sound model when it is confident (`JEV_SOUND_RULE=or`), so replies are not
+  held back; the judge's answer lands in the background.
 - Parakeet/Nemotron runs through Vulkan: transcribe.cpp 0.6.0's CUDA streaming path
   returns blank text for parakeet-unified; Vulkan is correct for both. The model is
   warmed at server start; a call in the first seconds may still wait for it.
