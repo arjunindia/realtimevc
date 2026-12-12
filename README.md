@@ -86,6 +86,23 @@ A headless call (send a WAV as the microphone, print the replies):
 - **Persona:** edit `profiles/erina.yaml`; `prompt` is what the LLM reads, `manner` what the
   turn-taking judge reads.
 
+## Desktop / portable app
+
+`desktop/app.py` runs the same stack in a native window (pywebview/WebView2)
+instead of a browser tab. On first launch it downloads everything the preset
+needs (LLM, Julia judge, Cohere ASR, nano-tts, llama.cpp, Raven runtime) with
+an in-window progress page, writes the preset `.env`, then boots the servers
+and loads the normal UI. From source:
+
+```powershell
+uv run python desktop/app.py   # or .venv\Scripts\python.exe desktop\app.py
+```
+
+For a distributable build, `portable/build.ps1` freezes it with PyInstaller
+(`--windowed`, onedir) and zips `dist\ErinaRTChat\` — extract anywhere
+writable; models download next to the exe on first launch. Windows 10 may
+need the Microsoft Edge WebView2 runtime installed.
+
 ## Known limits
 
 - English only.

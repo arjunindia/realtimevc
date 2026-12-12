@@ -29,6 +29,8 @@ dependencies = [
     "huggingface_hub>=0.20",
     # Whistle ASR (optional provider; native wheels per platform).
     "cactus-compute>=4",
+    # Desktop window launcher (desktop/app.py; WebView2 on Windows).
+    "pywebview",
     # transcribe.cpp (Nemotron/Moonshine/Cohere ASR) is installed by scripts/setup.*
     # from pinned release wheels: PyPI names differ per platform and the CUDA wheel
     # is not resolvable for every platform from one constraint.

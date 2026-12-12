@@ -1,0 +1,44 @@
+# Build the portable Erina app: PyInstaller --onedir freeze of desktop/app.py
+# (pywebview window + rtchat server + llama.cpp launcher), asset copy, and a zip
+# in dist\. First launch of the built app downloads models (progress shown in
+# the window; see desktop/first_run.py). ~several GB total; extract the zip to a
+# WRITABLE folder (models/.env/voices are written next to the exe).
+#
+# Requires: uv + the project venv (scripts/setup.ps1). The freeze collects the
+# heavy native stacks (torch/transformers for Julia, transcribe.cpp wheels);
+# if PyInstaller reports a missing hidden import on your machine, add it to
+# $collect below and rerun. This script was written against the dev venv; the
+# from-source launcher (desktop/app.py) is the reference behavior.
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+Set-Location $root
+
+uv pip install pyinstaller 2>&1 | Select-Object -Last 1
+$pyi = ".venv\Scripts\pyinstaller.exe"
+
+$collect = @(
+    '--collect-submodules', 'jev_interaction',
+    '--collect-submodules', 'rtchat_adapters',
+    '--collect-submodules', 'transformers',
+    '--collect-submodules', 'kernels',
+    '--collect-all', 'transcribe_cpp',
+    '--collect-all', 'transcribe_cpp_native_cu12',
+    '--collect-all', 'sentencepiece',
+    '--hidden-import', 'uvicorn',
+    '--hidden-import', 'webview.platforms.winforms'
+)
+& $pyi --noconfirm --clean --onedir --windowed --name ErinaRTChat @collect `
+    --distpath dist --workpath build\pyi desktop\app.py
+if ($LASTEXITCODE -ne 0) { throw "pyinstaller failed" }
+
+$out = "dist\ErinaRTChat"
+# Runtime assets the frozen code does not embed (paths are repo-relative).
+robocopy web "$out\web" /E /XD "$out\web\raven\models" "$out\web\raven\vendor" /NFL /NDL | Out-Null
+Copy-Item profiles "$out\profiles" -Recurse -Force
+New-Item -ItemType Directory -Force "$out\voice-blends" | Out-Null
+Copy-Item voice-blends\af_erina1.pt "$out\voice-blends\" -ErrorAction SilentlyContinue
+Copy-Item .env.example "$out\" -Force
+Write-Host "Built $out - zipping (this can take a while)..."
+Compress-Archive -Path "$out\*" -DestinationPath "dist\ErinaRTChat-portable.zip" -Force
+Write-Host "Done: dist\ErinaRTChat-portable.zip"
+Write-Host "Note: web\raven browser-engine models (165 MB) are NOT bundled; run scripts\prepare_raven_web.ps1 inside the extracted folder if you enable RAVEN_BROWSER=1."
