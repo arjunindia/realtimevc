@@ -229,6 +229,12 @@ def _bootstrap_inner() -> None:
         time.sleep(2)
     if _window is not None:
         _window.load_url("http://127.0.0.1:8080/")
+        for _ in range(40):  # nudge titlebar injection once the bridge is ready
+            time.sleep(0.5)
+            try:
+                _window.evaluate_js("window.__rtBuildTitlebar && window.__rtBuildTitlebar()")
+            except Exception:  # noqa: BLE001 - page may still be navigating
+                pass
 
 
 class _WindowApi:

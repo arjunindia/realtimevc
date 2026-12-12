@@ -423,5 +423,6 @@ body.clean { cursor: none; }
   display: flex; align-items: center; justify-content: center; padding: 0; }
 .rt-titlebar .rt-btn:hover { background: rgba(255,255,255,.12); color: #fff; }
 .rt-titlebar .rt-close:hover { background: #e81123; color: #fff; }
-/* frameless: drop the page header (tools) below the window controls */
-body.rt-frameless .top { padding-top: 44px; }
+/* frameless: page tools move left (window controls own the right corner) */
+body.rt-frameless .top { justify-content: flex-start; }
+body.rt-frameless .top-actions { margin-left: 0; }
