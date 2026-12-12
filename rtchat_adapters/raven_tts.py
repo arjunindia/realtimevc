@@ -14,10 +14,8 @@ the repo root. Drop clones in voices/ and set RAVEN_VOICE to the file's stem.
 
 Uses the stock Python ONNX driver (tools/pocket-tts-raven/pocket_tts_onnx.py)
 on CPU: ~0.35x realtime here, vs nano-tts at ~0.013x -- slower per line, but it
-clones an arbitrary reference voice. Delivery is streamed: audio() yields an
-open-ended WAV header + PCM chunks from the driver's stream() as they are
-generated, so playback starts on the first chunk (~0.2-0.5 s warm) and stays
-ahead of generation instead of waiting for the whole line. Models:
+clones an arbitrary reference voice. Delivery is whole-line WAV (see audio()
+for why open-ended streaming WAV regresses through <audio>). Models:
 tools/pocket-tts-raven/onnx/ (downloaded hash-verified bundle).
 """
 from __future__ import annotations
@@ -48,8 +46,13 @@ def _wav_header(sample_rate: int, data_bytes: int, channels: int = 1, width: int
 
 
 def _stream_header() -> bytes:
-    """WAV header with unknown length (0xFFFFFFFF sizes): the player starts on
-    the first chunk and reads to EOF, so playback overlaps generation."""
+    """Open-ended WAV header (0xFFFFFFFF sizes) for fetch-streamed delivery.
+
+    Consumers must parse the stream themselves (our client schedules PCM via
+    WebAudio). Do NOT feed this to an <audio> element: Chrome's WAV demuxer
+    waits for EOF before loadedmetadata/canplay on unknown-length WAVs
+    (measured ~10 s on a 1.5 s line), which negates the streaming entirely.
+    """
     return (b"RIFF" + struct.pack("<I", 0xFFFFFFFF) + b"WAVEfmt "
             + struct.pack("<IHHIIHH", 16, 1, 1, SAMPLE_RATE,
                           SAMPLE_RATE * 2, 2, 16)
@@ -123,8 +126,8 @@ class RavenTtsSynth:
         return _wav_header(SAMPLE_RATE, pcm.nbytes) + pcm.tobytes()
 
     def _stream_iter(self, text: str):
-        """Sync generator: open-ended WAV header, then PCM16 chunks as the
-        driver produces them (first chunk in ~0.2-0.5 s once warm)."""
+        """Sync generator: open-ended WAV header, then PCM16 chunks from the
+        driver's stream() as generated (first chunk ~0.2-0.5 s once warm)."""
         yield _stream_header()
         tts = _load()
         voice = self._pick_voice()
@@ -138,9 +141,11 @@ class RavenTtsSynth:
         register_spoken(text, total / SAMPLE_RATE)  # exact window (estimate sent at audio() start)
 
     async def audio(self, text: str):
+        # Streamed for fetch+WebAudio consumers (rtchat client schedules chunks
+        # as they arrive). See _stream_header: never served raw to <audio>.
         from .echo import register_spoken
-        # Echo suppression must cover the whole playback, which starts before
-        # generation finishes: register an estimate now, exact duration at end.
+        # Echo suppression must cover playback, which starts before generation
+        # finishes: register an estimate now, the exact duration at stream end.
         register_spoken(text, max(1.0, len(text) / 14.0))
         it = self._stream_iter(text)
         try:
@@ -151,7 +156,7 @@ class RavenTtsSynth:
                 yield chunk
         finally:
             try:
-                it.close()  # client went away mid-line: release the gen lock via GeneratorExit
+                it.close()  # client went away mid-line: GeneratorExit releases the gen lock
             except Exception:  # noqa: BLE001
                 pass
 

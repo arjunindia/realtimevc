@@ -135,6 +135,7 @@
     if (!el) { el = new Audio(); wire(el); }                   // more lines waiting than voices: a new one (a phone may refuse it)
     el.onended = null; el.preload = 'auto';
     el._ravenPending = false; el._ravenReady = false; el._ravenId = 0;
+    el._stream = null; el._fallback = null;
     if (synth && ravenActive() && typeof Worker !== 'undefined') {
       // browser Raven: synthesize in the page (starts now, while the line before
       // plays); the server /tts/<id> stays as the fallback if the worker fails.
@@ -143,6 +144,11 @@
         .then((url) => { el.src = url; })
         .catch(() => { el.src = m.audio; })
         .finally(() => { el._ravenReady = true; el._ravenPending = false; });
+    } else if (synth && serverStreamActive() && typeof fetch === 'function') {
+      // server Raven, streamed: fetch starts now (prefetch while the line before
+      // plays); startCurrent schedules the PCM via WebAudio as chunks arrive.
+      el._fallback = m.audio;
+      startLineStream(el, m.audio);
     } else {
       el.src = m.audio;                                        // fetched while the line before it plays: one reply sounds like one
     }
@@ -154,9 +160,18 @@
     current.el.onended = () => { agentCaption(capSaid); playedOf(current.gen).push(current.text); current = null; playNext(); };
     startCurrent();
   }
+  function beginLineCaption(line) {                            // caption + speaking state once a line actually sounds
+    if (!line.started) {                                     // only caption a line once it starts, not again on resume
+      if (line.gen !== capGen) { capGen = line.gen; capSaid = ''; $('capAgent').scrollTop = 0; }
+      line.before = capSaid; capSaid = joinLines(capSaid, line.text);
+      line.shown = 0; agentCaption(line.before, line.text);
+    }
+    line.started = true; thinkingUntil = 0; send({ type: 'playback', state: 'playing' });
+  }
   async function startCurrent() {
     const line = current;
     if (line.el._ravenPending) { try { await line.el._raven; } catch (e) { /* fallback src set by the synth catch */ } if (current !== line) return; }
+    if (line.el._stream) { ravenStreamPlay(line); return; }
     Promise.resolve(line.el.play()).then(() => {
       if (current !== line) return;                            // dropped while play() was pending
       if (incoming && line.gen >= incoming.gen) {              // someone else comes on the line with this reply
@@ -164,12 +179,7 @@
         if (accent) { document.documentElement.style.setProperty('--accent', accent); island.setAccent(accent); }
         incoming = null;
       }
-      if (!line.started) {                                     // only caption a line once it starts, not again on resume
-        if (line.gen !== capGen) { capGen = line.gen; capSaid = ''; $('capAgent').scrollTop = 0; }
-        line.before = capSaid; capSaid = joinLines(capSaid, line.text);
-        line.shown = 0; agentCaption(line.before, line.text);
-      }
-      line.started = true; thinkingUntil = 0; send({ type: 'playback', state: 'playing' });
+      beginLineCaption(line);
     })
       .catch((e) => {
         if (current !== line) return;
@@ -197,6 +207,14 @@
   // loaded so far (a line looked whole the moment it started: Lyra, 11-19, "last weekend I was going to" cut off at
   // "going to" with the whole sentence on screen); the speaking rate alone runs ahead of a slow voice.
   function heardSoFar(line) {
+    const st = line.el._stream;
+    if (st && st.t0ctx !== null && ctx) {                     // WebAudio-streamed line: clock is the context time
+      const at = Math.max(0, ctx.currentTime - st.t0ctx);
+      const byRate = at / Math.max(1, line.text.length * (/[一-鿿]/.test(line.text) ? .2 : .065));
+      const d = st.done ? st.totalSamples / 24000 : Infinity;
+      const byDuration = Number.isFinite(d) && d > 0 ? at / d : 1;
+      return line.text.slice(0, Math.floor(line.text.length * Math.min(1, byRate, byDuration)));
+    }
     const at = line.el.currentTime, d = line.el.duration;
     const byRate = at / Math.max(1, line.text.length * (/[一-鿿]/.test(line.text) ? .2 : .065));
     const byDuration = Number.isFinite(d) && d > 0 ? at / d : 1;  // too large while the duration is only the part loaded
@@ -222,6 +240,97 @@
   // because /tts synthesis is lazy, an unused line costs the server nothing.
   let ravenProvider = false, ravenBrowser = false, ravenWorker = null, ravenSeq = 0;
   const ravenActive = () => ravenProvider && ravenBrowser;
+  const serverStreamActive = () => ravenProvider && !ravenBrowser;
+  // Server-Raven streaming: fetch the /tts stream and schedule PCM chunks via
+  // WebAudio as they arrive (the demo's technique). Bypassing <audio> is the
+  // point: Chrome waits for EOF before playing unknown-length WAVs.
+  function startLineStream(el, url) {
+    const job = { url, chunks: [], totalSamples: 0, done: false, err: null, aborted: false,
+      ctrl: new AbortController(), waiters: [], sources: [], playhead: 0, t0ctx: null };
+    job.notify = () => { job.waiters.splice(0).forEach((r) => r()); };
+    job.nextChunk = (idx) => new Promise((res) => {
+      const check = () => res(job.chunks[idx] || null);
+      if (job.chunks[idx] || job.done || job.err) check(); else job.waiters.push(check);
+    });
+    el._stream = job;
+    (async () => {
+      try {
+        const resp = await fetch(url, { signal: job.ctrl.signal });
+        if (!resp.ok || !resp.body) throw new Error('stream ' + resp.status);
+        const reader = resp.body.getReader();
+        let carry = new Uint8Array(0), headerLeft = 44;      // skip the WAV header
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          let v = value;
+          if (headerLeft > 0) { const cut = Math.min(headerLeft, v.length); v = v.subarray(cut); headerLeft -= cut; if (!v.length) continue; }
+          const buf = new Uint8Array(carry.length + v.length);
+          buf.set(carry); buf.set(v, carry.length);
+          const even = buf.length & ~1;
+          carry = buf.slice(even);
+          if (even) {
+            const s16 = new Int16Array(buf.buffer, 0, even / 2);
+            const f = new Float32Array(s16.length);
+            for (let i = 0; i < s16.length; i++) f[i] = s16[i] / 32768;
+            job.chunks.push(f); job.totalSamples += f.length; job.notify();
+          }
+        }
+      } catch (e) { if (!job.aborted) job.err = e; }
+      job.done = true; job.notify();
+    })();
+    return job;
+  }
+  async function scheduleStream(job, out, onFirst, alive) {
+    try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* suspended clock: scheduling still works, resumes on gesture */ }
+    let idx = 0;
+    for (;;) {
+      const chunk = await job.nextChunk(idx);
+      if (!chunk) break;
+      if (alive && !alive()) return false;
+      if (job.t0ctx === null) { job.t0ctx = ctx.currentTime + 0.05; job.playhead = job.t0ctx; if (onFirst) onFirst(); }
+      const buf = ctx.createBuffer(1, chunk.length, 24000);
+      buf.getChannelData(0).set(chunk);
+      const src = ctx.createBufferSource(); src.buffer = buf; src.connect(out);
+      if (job.playhead < ctx.currentTime + 0.02) job.playhead = ctx.currentTime + 0.02;
+      src.start(job.playhead);
+      job.playhead += chunk.length / 24000;
+      job.sources.push(src);
+      idx++;
+    }
+    return true;
+  }
+  async function ravenStreamPlay(line) {
+    const el = line.el, job = el._stream;
+    const fallbackToElement = async () => {
+      el._stream = null;
+      try {
+        const b = await (await fetch(el._fallback)).blob();
+        if (current !== line) return;
+        el.src = URL.createObjectURL(b); startCurrent();
+      } catch (e) { skipLine(line, e); }
+    };
+    if (!ctx) { fallbackToElement(); return; }
+    let played;
+    try { played = await scheduleStream(job, analyser || ctx.destination, () => beginLineCaption(line), () => current === line); }
+    catch (e) { if (current === line) fallbackToElement(); return; }
+    if (!played || current !== line) return;                  // interrupted (stopAll stopped the sources)
+    if (job.err && !job.sources.length) { fallbackToElement(); return; }
+    if (!line.started) beginLineCaption(line);                // empty line: advance the queue anyway
+    const remainMs = Math.max(0, (job.playhead - ctx.currentTime) * 1000) + 80;
+    setTimeout(() => {                                        // the scheduled tail has sounded: line done
+      if (current !== line) return;
+      agentCaption(capSaid); playedOf(line.gen).push(line.text); current = null; playNext();
+    }, remainMs);
+  }
+  window.__ravenScheduleTest = async (url) => {               // debug hook: muted schedule timing for a /tts URL
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const el = new Audio();
+    const job = startLineStream(el, url);
+    const g = ctx.createGain(); g.gain.value = 0; g.connect(ctx.destination);
+    const t0 = performance.now(); let firstMs = null;
+    const ok = await scheduleStream(job, g, () => { firstMs = Math.round(performance.now() - t0); }, null);
+    return { ok, firstMs, totalMs: Math.round(performance.now() - t0), samples: job.totalSamples, err: job.err ? String(job.err) : null };
+  };
   let ravenVoice = 'erina', ravenVoiceKey = '', ravenVoiceBytes = null;
   const ravenJobs = new Map();                                  // id -> {chunks, resolve, reject, timer}
   function refreshRavenPrefs() {
@@ -277,8 +386,16 @@
     });
   }
   function stopRavenJobs() {
-    if (!ravenWorker) return;
-    [current, ...queue].forEach((l) => { if (l && l.el._ravenId) ravenWorker.postMessage({ type: 'stop', id: l.el._ravenId }); });
+    [current, ...queue].forEach((l) => {
+      if (!l) return;
+      if (l.el._ravenId && ravenWorker) ravenWorker.postMessage({ type: 'stop', id: l.el._ravenId });
+      const job = l.el._stream;
+      if (job) {
+        job.aborted = true;
+        try { job.ctrl.abort(); } catch (e) { /* already closed */ }
+        job.sources.forEach((s) => { try { s.stop(); } catch (e) { /* already ended */ } });
+      }
+    });
   }
 
   function onEvent(m) {
