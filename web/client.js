@@ -846,9 +846,11 @@
 
   // frameless desktop titlebar (pywebview js_api; absent in a plain browser)
   (function titlebar() {
+    try { lang = 'en'; setLang('en'); } catch (e) { /* language switcher removed; English only */ }
     const api = () => window.pywebview && window.pywebview.api;
     const build = () => {
       if (!api() || typeof api().minimize !== 'function' || document.querySelector('.rt-titlebar')) return;
+      document.body.classList.add('rt-frameless');
       const bar = document.createElement('div');
       bar.className = 'rt-titlebar pywebview-drag-region';
       bar.innerHTML = '<button type="button" class="rt-btn" data-act="minimize" aria-label="Minimize">&#8211;</button>' +
