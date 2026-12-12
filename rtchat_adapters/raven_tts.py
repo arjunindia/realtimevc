@@ -14,8 +14,11 @@ the repo root. Drop clones in voices/ and set RAVEN_VOICE to the file's stem.
 
 Uses the stock Python ONNX driver (tools/pocket-tts-raven/pocket_tts_onnx.py)
 on CPU: ~0.35x realtime here, vs nano-tts at ~0.013x -- slower per line, but it
-clones an arbitrary reference voice. Models: tools/pocket-tts-raven/onnx/
-(downloaded hash-verified bundle; see scripts/test_raven_threads.py history).
+clones an arbitrary reference voice. Delivery is streamed: audio() yields an
+open-ended WAV header + PCM chunks from the driver's stream() as they are
+generated, so playback starts on the first chunk (~0.2-0.5 s warm) and stays
+ahead of generation instead of waiting for the whole line. Models:
+tools/pocket-tts-raven/onnx/ (downloaded hash-verified bundle).
 """
 from __future__ import annotations
 
@@ -42,6 +45,15 @@ def _wav_header(sample_rate: int, data_bytes: int, channels: int = 1, width: int
             + struct.pack("<IHHIIHH", 16, 1, channels, sample_rate,
                           sample_rate * channels * width, channels * width, width * 8)
             + b"data" + struct.pack("<I", data_bytes))
+
+
+def _stream_header() -> bytes:
+    """WAV header with unknown length (0xFFFFFFFF sizes): the player starts on
+    the first chunk and reads to EOF, so playback overlaps generation."""
+    return (b"RIFF" + struct.pack("<I", 0xFFFFFFFF) + b"WAVEfmt "
+            + struct.pack("<IHHIIHH", 16, 1, 1, SAMPLE_RATE,
+                          SAMPLE_RATE * 2, 2, 16)
+            + b"data" + struct.pack("<I", 0xFFFFFFFF))
 
 
 def _home() -> Path:
@@ -110,10 +122,38 @@ class RavenTtsSynth:
         pcm = (np.clip(audio, -1.0, 1.0) * 32767).astype(np.int16)
         return _wav_header(SAMPLE_RATE, pcm.nbytes) + pcm.tobytes()
 
+    def _stream_iter(self, text: str):
+        """Sync generator: open-ended WAV header, then PCM16 chunks as the
+        driver produces them (first chunk in ~0.2-0.5 s once warm)."""
+        yield _stream_header()
+        tts = _load()
+        voice = self._pick_voice()
+        total = 0
+        with _GEN_LOCK:  # one generation at a time: keeps CPU contention predictable
+            for chunk in tts.stream(text, voice=str(voice)):
+                audio = np.asarray(chunk, dtype=np.float32).reshape(-1)
+                total += len(audio)
+                yield (np.clip(audio, -1.0, 1.0) * 32767).astype(np.int16).tobytes()
+        from .echo import register_spoken
+        register_spoken(text, total / SAMPLE_RATE)  # exact window (estimate sent at audio() start)
+
     async def audio(self, text: str):
-        wav = await asyncio.to_thread(self._render, text)
-        for i in range(0, len(wav), CHUNK_BYTES):
-            yield wav[i:i + CHUNK_BYTES]
+        from .echo import register_spoken
+        # Echo suppression must cover the whole playback, which starts before
+        # generation finishes: register an estimate now, exact duration at end.
+        register_spoken(text, max(1.0, len(text) / 14.0))
+        it = self._stream_iter(text)
+        try:
+            while True:
+                chunk = await asyncio.to_thread(next, it, None)
+                if chunk is None:
+                    break
+                yield chunk
+        finally:
+            try:
+                it.close()  # client went away mid-line: release the gen lock via GeneratorExit
+            except Exception:  # noqa: BLE001
+                pass
 
 
 def make_raven_tts(voice=None, **_) -> RavenTtsSynth:
