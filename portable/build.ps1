@@ -57,4 +57,4 @@ Compress-Archive -Path "$out\*" -DestinationPath "dist\ErinaRTChat-portable.zip"
 Write-Host "Done: dist\ErinaRTChat-portable.zip"
 Write-Host "Note: web\raven browser-engine models (165 MB) are NOT bundled; run scripts\prepare_raven_web.ps1 inside the extracted folder if you enable RAVEN_BROWSER=1."
 # robocopy exits 0..7 on success (1 = files copied); don't let it fail the step.
-$LASTEXITCODE = 0
+$global:LASTEXITCODE = 0
