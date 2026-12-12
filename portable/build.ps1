@@ -37,7 +37,7 @@ $collect = @(
     '--hidden-import', 'uvicorn',
     '--hidden-import', 'webview.platforms.winforms'
 )
-& $pyi --noconfirm --clean --onedir --windowed --name ErinaRTChat @collect --exclude-binary ggml-cuda.dll `
+& $pyi --noconfirm --clean --onedir --windowed --name ErinaRTChat @collect `
     --distpath dist --workpath build\pyi desktop\app.py
 if ($LASTEXITCODE -ne 0) { throw "pyinstaller failed" }
 
