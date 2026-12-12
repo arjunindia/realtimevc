@@ -106,7 +106,7 @@ def register(registry) -> None:
 
     from .raven_tts import make_raven_tts
     registry.register("tts", "raven", make_raven_tts, [
-        registry.Setting("RAVEN_VOICE", "Clone voice", default="erina",
+        registry.Setting("RAVEN_VOICE", "Clone voice", default="erina", required=True,
                          hint="Name in voices/ (e.g. erina) or a wav/mp3 path; applies to the next line"),
         registry.Setting("RAVEN_TEMPERATURE", "Temperature", default="0.7"),
         registry.Setting("RAVEN_LSD_STEPS", "LSD steps", default="1"),

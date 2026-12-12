@@ -314,7 +314,8 @@
     const fs = fields(st);
     return [picks,
       h('div', { class: 'fields' }, keyInput(st, secretOf(st)), fs.filter((f) => !f.secret && required(st, f)).map((f) => plainField(st, f, true))),
-      p ? advanced(st, fs.filter((f) => !f.secret && !required(st, f))) : null, result(st)];
+      p ? advanced(st, fs.filter((f) => !f.secret && !required(st, f))) : null,
+      (st.id === 'tts' && p && p.name === 'raven') ? voiceImport(st) : null, result(st)];
   }
   function bodyReadonly(st) {
     const p = prov(st), rows = [];
@@ -368,6 +369,41 @@
       h('label', null, 'Manner — what the judge reads (turn-taking habits)', mannerEl),
       h('div', { class: 'prompt-actions' }, save, statusEl),
       h('p', { class: 'prompt-note', text: 'Saved to profiles/erina.yaml; applies to the next call.' }))];
+  }
+
+  function voiceImport(st) {  // rtchat: import + pick a clone voice (PocketTTS-RAVEN)
+    const sel = h('select', { onchange: () => { draft.RAVEN_VOICE = sel.value; delete tests[st.id]; render('RAVEN_VOICE'); } });
+    const statusEl = h('span', { class: 'prompt-status', role: 'status' });
+    const fileEl = h('input', { type: 'file', accept: '.wav,.mp3,.flac,.ogg,audio/*' });
+    const btn = h('button', { type: 'button', class: 'mini', text: 'Import voice clip…' });
+    btn.onclick = async () => {
+      const f = fileEl.files && fileEl.files[0];
+      if (!f) { statusEl.textContent = 'Choose a .wav/.mp3 clip first.'; return; }
+      statusEl.textContent = 'Importing…';
+      try {
+        const buf = await f.arrayBuffer();
+        const r = await fetch('api/voices/import?name=' + encodeURIComponent(f.name), { method: 'POST', body: buf });
+        if (!r.ok) throw new Error('import failed');
+        const d = await r.json();
+        draft.RAVEN_VOICE = d.name; delete tests[st.id];
+        statusEl.textContent = 'Imported “' + d.name + '” — Save & test to use it.';
+        render('RAVEN_VOICE');
+      } catch (e) { statusEl.textContent = 'Import failed.'; }
+    };
+    fetch('api/voices').then((r) => (r.ok ? r.json() : [])).then((list) => {
+      (list || []).forEach((v) => {
+        const o = h('option', { value: v.name, text: v.name + ' (' + v.folder + ')' });
+        if (v.name === (draft.RAVEN_VOICE || '')) o.selected = true;
+        sel.appendChild(o);
+      });
+      if (!sel.options.length) sel.appendChild(h('option', { value: '', text: '— none imported yet —' }));
+    }).catch(() => {});
+    return [h('div', { class: 'prompt-editor' },
+      h('label', null, 'Clone voice — pick an imported clip', sel),
+      h('div', { class: 'field' },
+        h('label', null, h('span', { text: 'Import a voice (6–15s wav/mp3)' })),
+        h('div', { class: 'input' }, fileEl),
+        h('div', { class: 'prompt-actions' }, btn, statusEl)))];
   }
 
   // ---------- rendering ----------

@@ -78,6 +78,53 @@ def _add_prompt_routes(app) -> None:
                                     "folder": str(root.relative_to(_REPO))})
         return out
 
+    @app.get("/api/voices/{stem}")
+    async def voice_file(stem: str):
+        """Reference-audio bytes for a clone stem (browser engine fetches these)."""
+        import re
+
+        from fastapi.responses import FileResponse
+
+        clean = re.sub(r"[^A-Za-z0-9_-]", "-", stem).strip("-") or "voice"
+        for root in (_REPO / "voices", _REPO / "voice-blends",
+                     _REPO / "tools" / "pocket-tts-raven" / "voices"):
+            if root.is_dir():
+                for ext in (".wav", ".mp3", ".flac", ".ogg"):
+                    f = root / f"{clean}{ext}"
+                    if f.is_file():
+                        return FileResponse(f)
+        raise HTTPException(404, "voice not found")
+
+    @app.post("/api/voices/import")
+    async def import_voice(request: Request):
+        """Upload a clone reference clip: POST raw audio bytes, ?name=<file name>.
+
+        Lands in voices/<stem><ext> (sanitized), pickable immediately as a Raven
+        voice by stem. Same-origin only, 25 MB cap.
+        """
+        import re
+
+        from jev_interaction.server import app as _appmod
+
+        if not _appmod.same_origin(request.headers.get("origin", ""), request.headers.get("host", "")):
+            raise HTTPException(403, "same-origin only")
+        raw = request.query_params.get("name", "").replace("\\", "/").rsplit("/", 1)[-1]
+        stem, dot, ext = raw.rpartition(".")
+        ext = ("." + ext.lower()) if dot else ".wav"
+        if ext not in (".wav", ".mp3", ".flac", ".ogg"):
+            raise HTTPException(422, f"unsupported audio extension: {ext}")
+        clean = re.sub(r"[^A-Za-z0-9_-]", "-", stem or raw).strip("-") or "voice"
+        body = await request.body()
+        if not body:
+            raise HTTPException(422, "empty upload")
+        if len(body) > 25_000_000:
+            raise HTTPException(413, "clip too large (max 25 MB)")
+        dest_dir = _REPO / "voices"
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        dest = dest_dir / f"{clean}{ext}"
+        dest.write_bytes(body)
+        return {"name": clean, "file": dest.name, "folder": "voices", "bytes": len(body)}
+
     @app.post("/api/prompts")
     async def post_prompts(request: Request):
         from jev_interaction.server import app as _appmod
