@@ -37,7 +37,7 @@ $collect = @(
     '--hidden-import', 'uvicorn',
     '--hidden-import', 'webview.platforms.winforms'
 )
-& $pyi --noconfirm --clean --onedir --windowed --name ErinaRTChat @collect `
+& $pyi --noconfirm --clean --onedir --windowed --name ErinaRTChat @collect --exclude-binary ggml-cuda.dll `
     --distpath dist --workpath build\pyi desktop\app.py
 if ($LASTEXITCODE -ne 0) { throw "pyinstaller failed" }
 
@@ -56,3 +56,5 @@ Write-Host "Built $out - zipping (this can take a while)..."
 Compress-Archive -Path "$out\*" -DestinationPath "dist\ErinaRTChat-portable.zip" -Force
 Write-Host "Done: dist\ErinaRTChat-portable.zip"
 Write-Host "Note: web\raven browser-engine models (165 MB) are NOT bundled; run scripts\prepare_raven_web.ps1 inside the extracted folder if you enable RAVEN_BROWSER=1."
+# robocopy exits 0..7 on success (1 = files copied); don't let it fail the step.
+$LASTEXITCODE = 0
