@@ -53,6 +53,16 @@ def _add_prompt_routes(app) -> None:
     import yaml
     from fastapi import HTTPException
 
+    @app.middleware("http")
+    async def _isolation_headers(request, call_next):
+        # Cross-origin isolation: required for SharedArrayBuffer/WASM threads
+        # (browser Raven engine). The page and all its assets are same-origin.
+        resp = await call_next(request)
+        resp.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+        resp.headers["Cross-Origin-Embedder-Policy"] = "require-corp"
+        resp.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+        return resp
+
     def _load() -> dict:
         if not ERINA_YAML.is_file():
             raise HTTPException(404, "profiles/erina.yaml not found")

@@ -129,11 +129,23 @@
       return el;
     });
   }
-  function makeAudio(m) {
+  function makeAudio(m, synth) {
     const used = new Set([current && current.el, listening, ...queue.map((l) => l.el)]);
     let el = voices.find((v) => !used.has(v));
     if (!el) { el = new Audio(); wire(el); }                   // more lines waiting than voices: a new one (a phone may refuse it)
-    el.onended = null; el.preload = 'auto'; el.src = m.audio;  // fetched while the line before it plays: one reply sounds like one
+    el.onended = null; el.preload = 'auto';
+    el._ravenPending = false; el._ravenReady = false; el._ravenId = 0;
+    if (synth && ravenActive() && typeof Worker !== 'undefined') {
+      // browser Raven: synthesize in the page (starts now, while the line before
+      // plays); the server /tts/<id> stays as the fallback if the worker fails.
+      el._ravenPending = true;
+      el._raven = ravenSynthesize(untag(m.text), el)
+        .then((url) => { el.src = url; })
+        .catch(() => { el.src = m.audio; })
+        .finally(() => { el._ravenReady = true; el._ravenPending = false; });
+    } else {
+      el.src = m.audio;                                        // fetched while the line before it plays: one reply sounds like one
+    }
     return el;
   }
   function playNext() {
@@ -142,8 +154,9 @@
     current.el.onended = () => { agentCaption(capSaid); playedOf(current.gen).push(current.text); current = null; playNext(); };
     startCurrent();
   }
-  function startCurrent() {
+  async function startCurrent() {
     const line = current;
+    if (line.el._ravenPending) { try { await line.el._raven; } catch (e) { /* fallback src set by the synth catch */ } if (current !== line) return; }
     Promise.resolve(line.el.play()).then(() => {
       if (current !== line) return;                            // dropped while play() was pending
       if (incoming && line.gen >= incoming.gen) {              // someone else comes on the line with this reply
@@ -192,16 +205,86 @@
   // The lines of one reply (gen) that played to their end: with the part of the current line, what the user heard of it.
   function playedOf(gen) { if (played.gen !== gen) played = { gen, texts: [] }; return played.texts; }
   function stopAll() {
+    stopRavenJobs();
     const heard = current ? heardSoFar(current) : '';
     if (current) { current.el.onended = null; current.el.pause(); }
     queue.forEach((l) => l.el.pause()); queue = []; current = null;
     return heard;
   }
 
+  // ---------- browser Raven TTS (PocketTTS WASM, web/raven/) ----------
+  // Active when the selected TTS provider is raven AND RAVEN_BROWSER=1:
+  // lines are synthesized in a page worker (delta-KV models, SIMD threads)
+  // instead of fetched from /tts. Default off (RAVEN_BROWSER=0): on this CPU
+  // the server-side ONNX path is ~5x faster than WASM (measured RTF 0.4 vs
+  // 2.3-3.0 warm), so browser synth is an opt-in, not the raven default.
+  // The server URL stays as fallback (worker missing/failing/timing out), and
+  // because /tts synthesis is lazy, an unused line costs the server nothing.
+  let ravenProvider = false, ravenBrowser = false, ravenWorker = null, ravenSeq = 0;
+  const ravenActive = () => ravenProvider && ravenBrowser;
+  let ravenVoice = 'erina', ravenVoiceKey = '', ravenVoiceBytes = null;
+  const ravenJobs = new Map();                                  // id -> {chunks, resolve, reject, timer}
+  function refreshRavenPrefs() {
+    fetch('api/settings').then((r) => (r.ok ? r.json() : null)).then((d) => {
+      const st = d && d.steps && d.steps.find((s) => s.id === 'tts');
+      const p = st && st.providers && st.providers.find((x) => x.name === (st.selected || ''));
+      const fld = (n) => p && p.fields && p.fields.find((x) => x.name === n);
+      const vf = fld('RAVEN_VOICE'), v = vf && (vf.value || vf.default);
+      if (v && v !== ravenVoice) { ravenVoice = v; ravenVoiceKey = ''; ravenVoiceBytes = null; }
+      const bf = fld('RAVEN_BROWSER');
+      ravenBrowser = !!bf && ['1', 'true', 'yes'].includes(String(bf.value || bf.default || '').toLowerCase());
+    }).catch(() => {});
+  }
+  function ensureRavenWorker() {
+    if (ravenWorker) return ravenWorker;
+    const w = new Worker(new URL('raven/worker.js?pool=4&spin=0', document.baseURI).href, { type: 'module' });
+    w.onmessage = (e) => {
+      const d = e.data || {}, job = d.id ? ravenJobs.get(d.id) : null;
+      if (d.type === 'progress') console.log('[raven]', d.label);
+      else if (d.type === 'ready') console.log('[raven] worker ready');
+      else if (d.type === 'chunk' && job) job.chunks.push(new Float32Array(d.samples));
+      else if (d.type === 'done' && job) { clearTimeout(job.timer); ravenJobs.delete(d.id); job.resolve(ravenWavUrl(job.chunks)); }
+      else if (d.type === 'error' && job) { clearTimeout(job.timer); ravenJobs.delete(d.id); job.reject(new Error(d.message || 'raven error')); }
+    };
+    w.onerror = (e) => console.warn('[raven] worker error', (e && e.message) || e);
+    ravenWorker = w; return w;
+  }
+  async function ravenVoiceData() {
+    if (ravenVoiceBytes && ravenVoiceKey === ravenVoice) return ravenVoiceBytes;
+    const r = await fetch('api/voices/' + encodeURIComponent(ravenVoice));
+    if (!r.ok) throw new Error('voice fetch ' + r.status);
+    ravenVoiceBytes = await r.arrayBuffer(); ravenVoiceKey = ravenVoice;
+    return ravenVoiceBytes;
+  }
+  function ravenWavUrl(chunks) {
+    const total = chunks.reduce((a, c) => a + c.length, 0);
+    const b = new ArrayBuffer(44 + total * 2), v = new DataView(b), pcm = new Int16Array(b, 44);
+    const w = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + total * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 24000, true); v.setUint32(28, 48000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, total * 2, true);
+    let o = 0;
+    for (const c of chunks) for (let i = 0; i < c.length; i++) pcm[o++] = Math.max(-32767, Math.min(32767, Math.round(c[i] * 32767)));
+    return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+  }
+  async function ravenSynthesize(text, el) {
+    const w = ensureRavenWorker();
+    const bytes = await ravenVoiceData();
+    const id = ++ravenSeq; el._ravenId = id;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { ravenJobs.delete(id); reject(new Error('raven synth timeout')); }, 60000);
+      ravenJobs.set(id, { chunks: [], resolve, reject, timer });
+      w.postMessage({ type: 'synth', id, text, voice: ravenVoice, voiceBytes: bytes });
+    });
+  }
+  function stopRavenJobs() {
+    if (!ravenWorker) return;
+    [current, ...queue].forEach((l) => { if (l && l.el._ravenId) ravenWorker.postMessage({ type: 'stop', id: l.el._ravenId }); });
+  }
+
   function onEvent(m) {
     switch (m.type) {
       // the words as heard: audio tags shape the voice and are not shown; what was heard of a line is measured on these
-      case 'line': lineGen = m.gen; queue.push({ el: makeAudio(m), text: untag(m.text), gen: m.gen }); playNext(); break;
+      case 'line': lineGen = m.gen; queue.push({ el: makeAudio(m, true), text: untag(m.text), gen: m.gen }); playNext(); break;
       case 'listen':
         if (listening) listening.pause();
         if (m.audio) { listening = makeAudio(m); Promise.resolve(listening.play()).catch(() => {}); }
@@ -544,6 +627,8 @@
   }
   function applyHealth(h) {                                    // on load, and again whenever settings are saved
     health = h;
+    ravenProvider = !!(h.providers && h.providers.tts === 'raven');
+    if (ravenProvider) refreshRavenPrefs();
     const pr = h.providers || {}; const prEl = $('providers'); if (prEl) prEl.textContent = ['llm', 'asr', 'tts'].filter((k) => pr[k]).map((k) => `${k} ${pr[k]}`).join(' · ');
     paintSetup();
   }

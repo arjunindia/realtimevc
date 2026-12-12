@@ -110,6 +110,8 @@ def register(registry) -> None:
                          hint="Name in voices/ (e.g. erina) or a wav/mp3 path; applies to the next line"),
         registry.Setting("RAVEN_TEMPERATURE", "Temperature", default="0.7"),
         registry.Setting("RAVEN_LSD_STEPS", "LSD steps", default="1"),
+        registry.Setting("RAVEN_BROWSER", "Synthesize in browser (WASM)", default="0",
+                         hint="1 = browser PocketTTS WASM engine instead of server; slower on this CPU, opt-in"),
     ], label="PocketTTS-RAVEN clone (local)", speech=lambda: "plain")
 
     # The language model, through a responder that forces thinking off and keeps
