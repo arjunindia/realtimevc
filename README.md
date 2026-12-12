@@ -1,8 +1,6 @@
 # rtchat
 
-A fully local, full-duplex voice chat: Gemini/OpenAI-style callable-agent conversation with
-zero API keys. Built on [Jev-Interaction](https://github.com/native-bond-lab/Jev-Interaction)
-(server, session engine and browser page unchanged) with local adapters for every node.
+A fully local, full-duplex voice chat app in the style of Gemini/OpenAI etc. Runs fully offline on even devices with 4GB VRAM. Built on [Jev-Interaction](https://github.com/native-bond-lab/Jev-Interaction) with local adapters for every node.
 
 ## Screenshots
 
@@ -20,10 +18,10 @@ zero API keys. Built on [Jev-Interaction](https://github.com/native-bond-lab/Jev
 |---|---|---|
 | speech recognition | [Cohere Transcribe 2.0 Nano](https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf) Q8 via [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) (segment ASR; Nemotron streaming alternative) | RTX 2050 (Vulkan) |
 | turn-taking judge | [Julia-1 GGUF](https://huggingface.co/ggml-org/Julia-1-GGUF) decision model via llama.cpp `/v1/systemone` (in-process torch Julia-1 alternative) | RTX 2050 / CPU |
-| language model | [my-offline-girlfriend-1.7B](https://huggingface.co/felipemarts/my-offline-girlfriend-1.7B-GGUF) Q4_K_M (LFM3 finetune) | RTX 2050 (CUDA) |
-| speech synthesis | [Phonon 31m](https://huggingface.co/gradium/phonon-31m-en) ([xn-ptts](https://github.com/gradium-ai/xn-ptts) Rust runtime; cloned Studio voice by default, nano-edge-tts alternative) | CPU |
+| language model | [LFM3-1.7B Finetune](https://huggingface.co/felipemarts/my-offline-girlfriend-1.7B-GGUF) Q4_K_M (LFM3 finetune) | RTX 2050 (CUDA) |
+| speech synthesis | [Phonon 31m](https://huggingface.co/gradium/phonon-31m-en) ([xn-ptts](https://github.com/gradium-ai/xn-ptts) Rust runtime; Studio made voice by default, nano-edge-tts alternative option) | CPU |
 
-English only (ASR and TTS are English models). Persona: `profiles/erina.yaml`.
+English only (ASR and TTS are English models). Persona: `profiles/erina.yaml`. The persona can be edited in-app.
 
 Cohere is the default ASR (most accurate in our tests); Nemotron streaming
 (`ASR_PROVIDER=nemotron`), `parakeet-unified-en-0.6b`, Moonshine and `asr4all-l` remain
@@ -45,6 +43,8 @@ vendor/llama.cpp/  llama-server (CUDA build)
 ```
 
 ## Setup (any OS)
+
+> The windows build should manage everything I believe in the case of windows.
 
 Prerequisites: [uv](https://docs.astral.sh/uv/) and git. GPU optional (see tiers below).
 
@@ -124,24 +124,5 @@ the Microsoft Edge WebView2 runtime. (`portable/build.ps1` remains as an
 alternative PyInstaller freeze.)
 
 ## Known limits
-
-- English only.
-- The judge's full turn request (a dozen questions over the call state) is the slow
-  path on CPU: the GGUF decision server answers it in well under a second warm, while
-  the in-process torch Julia-1 needs ~3–4 s. Either way the turn is decided by the
-  SmartTurn sound model when it is confident (`JEV_SOUND_RULE=or`), so replies are not
-  held back; the judge's answer lands in the background.
-- Parakeet/Nemotron runs through Vulkan: transcribe.cpp 0.6.0's CUDA streaming path
-  returns blank text for parakeet-unified; Vulkan is correct for both. The model is
-  warmed at server start; a call in the first seconds may still wait for it.
-- Speaker echo: the browser's echo cancellation plus the recognizer's fuzzy echo
-  suppression (segments matching the agent's just-spoken lines are dropped) handle most
-  of it, but headphones are still a large quality win, especially for barge-in.
-- The 1.7B model is small: replies are short and occasionally drift or reason out loud
-  about the conversation ("Okay, so the user just said..."). The responder
-  (`rtchat_adapters/responder.py`) forces thinking off, strips think spans, and drops
-  such meta lines before they reach TTS, but it cannot fix every incoherent line.
-- jevos (feder-cr/jev) is installed in `vendor/jev` but not used: on this CPU it needs
-  ~15 s for the engine's turn request, several times Julia.
 - The long-term memory tools the model was trained on (`memory_search`, `memory_save`, ...)
   are v2: v1 has no memory between calls. (Eunoia 1.7B was also benched as an alternative LLM.)
