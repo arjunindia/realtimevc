@@ -36,6 +36,7 @@ os.chdir(ROOT)
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault("JEV_HOME", str(ROOT))
 os.environ.setdefault("PYTHONUTF8", "1")
+os.environ.setdefault("QT_API", "pyqt6")
 
 PRESET_ENV = """\
 # Erina (rtchat) preset: local stack, no API keys anywhere.
@@ -165,7 +166,13 @@ def main() -> None:
     _window = webview.create_window(
         "Erina — rtchat", html=SETUP_HTML, width=1100, height=780, min_size=(900, 620))
     threading.Thread(target=_bootstrap, daemon=True, name="first-run").start()
-    webview.start()
+    # Qt (PyQt6-WebEngine) is the frozen-friendly backend: the WinForms backend
+    # needs pythonnet/CoreCLR, which is fragile under PyInstaller. WinForms
+    # remains the dev fallback when Qt is unavailable.
+    try:
+        webview.start(gui="qt")
+    except Exception:
+        webview.start()
 
 
 if __name__ == "__main__":

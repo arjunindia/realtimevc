@@ -29,6 +29,8 @@ $collect = @(
     '--collect-all', 'ten_vad',
     '--collect-all', 'pythonnet',
     '--collect-all', 'webview',
+    '--collect-all', 'PyQt6',
+    '--hidden-import', 'PyQt6.QtWebEngineWidgets',
     '--collect-submodules', 'clr',
     '--copy-metadata', 'rtchat',
     '--copy-metadata', 'jev-interaction',
