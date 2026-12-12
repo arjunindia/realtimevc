@@ -13,10 +13,16 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 
+# Native tools write progress to stderr; PS 5.1 + 'Stop' would abort on the
+# first line. Run them under 'Continue' and check $LASTEXITCODE explicitly.
+$ErrorActionPreference = 'Continue'
+
 uv pip install pyinstaller 2>&1 | Select-Object -Last 1
+if ($LASTEXITCODE -ne 0) { throw "pyinstaller install failed" }
 # CPU torch: the lock's PyPI wheel bundles CUDA (~5 GB installed); Julia runs
 # on CPU, so force the CPU wheel before freezing (much smaller artifact).
 uv pip install --force-reinstall "torch==2.15.0" --index-url https://download.pytorch.org/whl/cpu 2>&1 | Select-Object -Last 1
+if ($LASTEXITCODE -ne 0) { throw "CPU torch install failed" }
 $pyi = ".venv\Scripts\pyinstaller.exe"
 
 $collect = @(
@@ -42,6 +48,7 @@ $collect = @(
 & $pyi --noconfirm --clean --onedir --windowed --name ErinaRTChat @collect `
     --distpath dist --workpath build\pyi desktop\app.py
 if ($LASTEXITCODE -ne 0) { throw "pyinstaller failed" }
+$ErrorActionPreference = 'Stop'
 
 $out = "dist\ErinaRTChat"
 # Runtime assets the frozen code does not embed (paths are repo-relative).
