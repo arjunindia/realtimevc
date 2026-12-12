@@ -92,15 +92,33 @@ window.setProgress = (pct, label) => {
 
 _window = None
 _CHILDREN: list[subprocess.Popen] = []
+_CLOSING = False
 _DETACHED = (getattr(subprocess, "DETACHED_PROCESS", 0x8) | getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)) \
     if os.name == "nt" else 0
 
 
+def _log(msg: str) -> None:
+    """Progress to the shell (if any) and app.log — closing can take a few
+    seconds while local servers stop, and silence reads as a hang."""
+    print(msg, flush=True)
+    try:
+        with open(ROOT / "app.log", "a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%H:%M:%S')} {msg}\n")
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _terminate_children() -> None:
+    global _CLOSING
+    if _CLOSING:
+        return
+    _CLOSING = True
+    _log("Closing Erina… stopping local servers")
     for proc in _CHILDREN:
         try:
             if proc.poll() is None:
                 proc.terminate()
+                _log(f"  stopped pid {proc.pid}")
         except Exception:  # noqa: BLE001
             pass
     for proc in _CHILDREN:
@@ -109,8 +127,10 @@ def _terminate_children() -> None:
         except Exception:  # noqa: BLE001
             try:
                 proc.kill()
+                _log(f"  killed pid {proc.pid}")
             except Exception:  # noqa: BLE001
                 pass
+    _log("Local servers stopped.")
 
 
 def _progress(done: int, total: int, label: str) -> None:
@@ -302,6 +322,11 @@ def main() -> None:
         webview.start(gui="qt")
     finally:
         _terminate_children()
+        _log("Erina closed. Bye!")
+        # Guarantee exit: library threads (ASR workers, uvicorn) may be
+        # non-daemon and would otherwise keep the shell alive after the
+        # window is gone.
+        os._exit(0)
 
 
 if __name__ == "__main__":

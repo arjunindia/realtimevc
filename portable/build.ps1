@@ -48,7 +48,7 @@ $collect = @(
     '--collect-all', 'sentencepiece',
     '--hidden-import', 'uvicorn'
 )
-& $pyi --noconfirm --clean --onedir --windowed --name ErinaRTChat @collect `
+& $pyi --noconfirm --clean --onedir --windowed --name ErinaRTChat --icon portable\ErinaRTChat.ico @collect `
     --distpath dist --workpath build\pyi desktop\app.py
 if ($LASTEXITCODE -ne 0) { throw "pyinstaller failed" }
 $ErrorActionPreference = 'Stop'

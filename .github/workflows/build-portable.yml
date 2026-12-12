@@ -34,6 +34,13 @@ jobs:
           uvx pycrucible -e . -o dist/ErinaRTChat.exe
           if ($LASTEXITCODE -ne 0) { throw "pycrucible build failed" }
 
+      - name: Apply exe icon (rcedit + payload re-append; PyCrucible has no icon option)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe" -OutFile "$env:TEMP\rcedit-x64.exe"
+          uv run --no-project --python 3.11 python scripts/apply_icon.py dist/ErinaRTChat.exe portable/ErinaRTChat.ico "$env:TEMP\rcedit-x64.exe"
+          if ($LASTEXITCODE -ne 0) { throw "icon apply failed" }
+
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
