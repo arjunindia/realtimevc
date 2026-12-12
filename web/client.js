@@ -843,4 +843,26 @@
   }
   window.JevPage = { island, startCall, endCall };   // for the console and for recordings
   if (params.has('clean')) document.body.classList.add('clean');
+
+  // frameless desktop titlebar (pywebview js_api; absent in a plain browser)
+  (function titlebar() {
+    const api = () => window.pywebview && window.pywebview.api;
+    const build = () => {
+      if (!api() || typeof api().minimize !== 'function' || document.querySelector('.rt-titlebar')) return;
+      const bar = document.createElement('div');
+      bar.className = 'rt-titlebar pywebview-drag-region';
+      bar.innerHTML = '<button type="button" class="rt-btn" data-act="minimize" aria-label="Minimize">&#8211;</button>' +
+        '<button type="button" class="rt-btn" data-act="maximize" aria-label="Maximize">&#9634;</button>' +
+        '<button type="button" class="rt-btn rt-close" data-act="close" aria-label="Close">&#10005;</button>';
+      bar.querySelectorAll('button').forEach((b) => {
+        b.onclick = (e) => { e.stopPropagation(); const a = api(); if (a) a[b.dataset.act](); };
+      });
+      bar.ondblclick = () => { const a = api(); if (a) a.maximize(); };
+      document.body.appendChild(bar);
+    };
+    window.addEventListener('pywebviewready', build);
+    let tries = 0;
+    const timer = setInterval(() => { build(); if (document.querySelector('.rt-titlebar') || ++tries > 300) clearInterval(timer); }, 100);
+    build();
+  })();
 })();

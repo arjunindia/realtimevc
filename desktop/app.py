@@ -231,12 +231,32 @@ def _bootstrap_inner() -> None:
         _window.load_url("http://127.0.0.1:8080/")
 
 
+class _WindowApi:
+    """JS bridge for the frameless titlebar buttons (see client.js)."""
+
+    def minimize(self) -> None:
+        if _window is not None:
+            _window.minimize()
+
+    def maximize(self) -> None:
+        if _window is not None:
+            if _window.is_maximized:
+                _window.restore()
+            else:
+                _window.maximize()
+
+    def close(self) -> None:
+        if _window is not None:
+            _window.destroy()
+
+
 def main() -> None:
     global _window
     import webview
 
     _window = webview.create_window(
-        "Erina — rtchat", html=SETUP_HTML, width=1100, height=780, min_size=(900, 620))
+        "Erina — rtchat", html=SETUP_HTML, width=1100, height=780, min_size=(900, 620),
+        frameless=True, js_api=_WindowApi())
     threading.Thread(target=_bootstrap, daemon=True, name="first-run").start()
     # Backend order: WinForms/WebView2 first (Chromium mic enumeration works —
     # QtWebEngine often sees no input device on Windows). Qt is the fallback
