@@ -117,6 +117,7 @@ def register(registry) -> None:
         registry.Setting("PHONON_VOICE", "Voice", default="default",
                          hint="default, a catalog voice name, or a stem in voices/ (e.g. phonon-clone)"),
         registry.Setting("PHONON_QUANT", "Quantization", default="q8_0"),
+        registry.Setting("PHONON_PITCH", "Pitch shift (x)", default="1.0", hint="PSOLA shift; 0.85 = lower, 1.15 = higher"),
         registry.Setting("PHONON_LANG", "Language", default="en"),
     ], label="Phonon (local, xn-ptts)", speech=lambda: "plain")
 

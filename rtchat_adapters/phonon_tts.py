@@ -96,6 +96,13 @@ class PhononTtsSynth:
                 audio = np.asarray(tts.synth(text, voice=voice), dtype=np.float32)
             except TypeError:
                 audio = np.asarray(tts.synth(text), dtype=np.float32)
+        pitch = float(os.getenv("PHONON_PITCH", "1.0"))
+        if pitch != 1.0 and audio.size:
+            try:  # optional PSOLA shift (formant-preserving); default off
+                from .psola import shift_pitch
+                audio = shift_pitch(audio, pitch, SAMPLE_RATE)
+            except Exception:  # noqa: BLE001 - cosmetic only; voice still speaks
+                pass
         from .echo import register_spoken
         register_spoken(text, len(audio) / SAMPLE_RATE)
         pcm = (np.clip(audio, -1.0, 1.0) * 32767).astype(np.int16)
