@@ -1,0 +1,70 @@
+name: Build portable app
+
+# Builds the fully bundled Windows distribution (PyInstaller onedir + assets +
+# llama.cpp, zipped) and attaches it to a GitHub Release when a v* tag is
+# pushed. Manual runs upload the zip as a workflow artifact instead.
+# First launch of the built app downloads the model files with in-window
+# progress (desktop/first_run.py); engines/deps are already inside.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install locked deps (Python 3.11 venv)
+        shell: pwsh
+        run: |
+          uv python install 3.11
+          uv sync --frozen
+
+      - name: Julia package (editable, needed by the freeze)
+        shell: pwsh
+        run: |
+          .venv\Scripts\hf.exe download SupersonicLabs/Julia-1 --local-dir models\Julia-1 | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "Julia download failed" }
+          uv pip install -e models\Julia-1
+
+      - name: transcribe.cpp native wheels (pinned)
+        shell: pwsh
+        run: |
+          uv pip install `
+            https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/transcribe_cpp-0.6.0-py3-none-any.whl `
+            https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/transcribe_cpp_native_cu12-0.6.0-py3-none-win_amd64.whl
+          if ($LASTEXITCODE -ne 0) { throw "transcribe.cpp wheels failed" }
+
+      - name: llama.cpp binaries (bundled into the distribution)
+        shell: pwsh
+        run: .\scripts\fetch_llama.ps1
+
+      - name: Freeze with PyInstaller and zip
+        shell: pwsh
+        run: .\portable\build.ps1
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ErinaRTChat-portable
+          path: dist/ErinaRTChat-portable.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attach to GitHub Release (tags v*)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/ErinaRTChat-portable.zip
+          fail_on_unmatched_files: true

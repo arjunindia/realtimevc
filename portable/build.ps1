@@ -14,6 +14,9 @@ $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 
 uv pip install pyinstaller 2>&1 | Select-Object -Last 1
+# CPU torch: the lock's PyPI wheel bundles CUDA (~5 GB installed); Julia runs
+# on CPU, so force the CPU wheel before freezing (much smaller artifact).
+uv pip install --force-reinstall "torch==2.15.0" --index-url https://download.pytorch.org/whl/cpu 2>&1 | Select-Object -Last 1
 $pyi = ".venv\Scripts\pyinstaller.exe"
 
 $collect = @(
@@ -23,6 +26,13 @@ $collect = @(
     '--collect-submodules', 'kernels',
     '--collect-all', 'transcribe_cpp',
     '--collect-all', 'transcribe_cpp_native_cu12',
+    '--collect-all', 'ten_vad',
+    '--collect-all', 'pythonnet',
+    '--collect-all', 'webview',
+    '--collect-submodules', 'clr',
+    '--copy-metadata', 'rtchat',
+    '--copy-metadata', 'jev-interaction',
+    '--copy-metadata', 'transformers',
     '--collect-all', 'sentencepiece',
     '--hidden-import', 'uvicorn',
     '--hidden-import', 'webview.platforms.winforms'
@@ -38,6 +48,10 @@ Copy-Item profiles "$out\profiles" -Recurse -Force
 New-Item -ItemType Directory -Force "$out\voice-blends" | Out-Null
 Copy-Item voice-blends\af_erina1.pt "$out\voice-blends\" -ErrorAction SilentlyContinue
 Copy-Item .env.example "$out\" -Force
+# Bundle llama.cpp so first launch only downloads models, not engines.
+if (Test-Path vendor\llama.cpp\llama-server.exe) {
+    robocopy vendor\llama.cpp "$out\vendor\llama.cpp" /E /NFL /NDL | Out-Null
+}
 Write-Host "Built $out - zipping (this can take a while)..."
 Compress-Archive -Path "$out\*" -DestinationPath "dist\ErinaRTChat-portable.zip" -Force
 Write-Host "Done: dist\ErinaRTChat-portable.zip"
