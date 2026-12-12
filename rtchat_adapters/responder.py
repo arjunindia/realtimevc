@@ -88,9 +88,16 @@ class CleanResponder:
             raise ValueError("set LLM_BASE_URL and LLM_MODEL (any OpenAI-compatible endpoint and one of its models)")
         self.temperature = temperature if temperature is not None else float(os.getenv("LLM_TEMPERATURE", "0.7"))
         extra = json.loads(os.getenv("LLM_EXTRA_BODY", "") or "{}")
-        kwargs = dict(extra.get("chat_template_kwargs") or {})
-        kwargs["enable_thinking"] = False          # forced: this model's reasoning only ever leaks or stalls
-        self.extra = {**extra, "chat_template_kwargs": kwargs}
+        from urllib.parse import urlparse
+
+        host = (urlparse(self.base_url).hostname or "").lower()
+        if host in ("localhost", "127.0.0.1", "::1", "0.0.0.0"):
+            kwargs = dict(extra.get("chat_template_kwargs") or {})
+            kwargs["enable_thinking"] = False      # forced: local LFM reasoning only ever leaks or stalls
+            extra = {**extra, "chat_template_kwargs": kwargs}
+        else:
+            extra.pop("chat_template_kwargs", None)  # cloud APIs reject unknown params
+        self.extra = extra
 
     async def lines(self, messages, max_tokens=160):
         body = {"model": self.model, "messages": _clean_history(list(messages)), "stream": True,

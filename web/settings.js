@@ -283,7 +283,19 @@
     const picks = h('div', { class: 'picks', role: 'group', 'aria-label': t('provider') },
       vs.map((x) => choice(x.label, v === x, () => pickVendor(x.id), { maybe: hits.indexOf(x.id) >= 0 && v !== x, title: x.base_url })),
       choice(t('custom'), v === 'custom', () => pickVendor('custom')));
-    const out = [picks];
+    const quick = (label, base, model, key, note) => choice(label, false, () => {
+      clicked.llm = 'custom';
+      draft[BASE] = base;
+      if (model !== undefined) draft[LLM_MODEL] = model;
+      if (key !== undefined) draft[LLM_KEY] = key;
+      delete tests.llm; render(BASE); loadModels(true);
+    }, { title: note || base });
+    const quicks = h('div', { class: 'picks wide', role: 'group', 'aria-label': 'Quick setup' },
+      quick('Built-in local model', 'http://127.0.0.1:8081/v1', 'erina-llm', 'local', 'recommended — runs on this computer'),
+      quick('Ollama on this computer', 'http://localhost:11434/v1', '', undefined, 'then pick your model from the list below'),
+      quick('LM Studio on this computer', 'http://localhost:1234/v1', '', undefined, 'then pick your model from the list below'),
+      quick('OpenAI', 'https://api.openai.com/v1', 'gpt-4o-mini', undefined, 'paste your API key below'));
+    const out = [quicks, picks];
     const grid = h('div', { class: 'fields' });
     if (v === 'custom') grid.appendChild(plainField(st, field(st, BASE), true));
     grid.appendChild(keyInput(st, field(st, LLM_KEY)));

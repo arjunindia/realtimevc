@@ -16,6 +16,20 @@ import sys
 import threading
 import time
 
+# UTF-8 mode must be set before the interpreter starts: some loaders (nano-tts
+# config.json) open files with the locale encoding (cp1252 on US Windows) and
+# crash on UTF-8 bytes. Re-exec once with PYTHONUTF8=1 when it is missing
+# (e.g. double-clicked app without the env var).
+if os.environ.get("PYTHONUTF8") != "1" and not os.environ.get("_RTCHAT_UTF8_RELAUNCHED"):
+    os.environ["PYTHONUTF8"] = "1"
+    os.environ["_RTCHAT_UTF8_RELAUNCHED"] = "1"
+    _self = [sys.executable]
+    if not getattr(sys, "frozen", False):
+        _self.append(str(pathlib.Path(__file__).resolve()))
+    _self += sys.argv[1:]
+    subprocess.Popen(_self)
+    sys.exit(0)
+
 ROOT = pathlib.Path(sys.executable).parent if getattr(sys, "frozen", False) \
     else pathlib.Path(__file__).resolve().parent.parent
 os.chdir(ROOT)
