@@ -863,6 +863,7 @@
       document.body.appendChild(bar);
     };
     window.addEventListener('pywebviewready', build);
+    window.__rtBuildTitlebar = build;
     let tries = 0;
     const timer = setInterval(() => { build(); if (document.querySelector('.rt-titlebar') || ++tries > 300) clearInterval(timer); }, 100);
     build();
