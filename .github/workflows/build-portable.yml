@@ -1,10 +1,12 @@
 name: Build portable app
 
-# Builds the fully bundled Windows distribution (PyInstaller onedir + assets +
-# llama.cpp, zipped) and attaches it to a GitHub Release when a v* tag is
-# pushed. Manual runs upload the zip as a workflow artifact instead.
-# First launch of the built app downloads the model files with in-window
-# progress (desktop/first_run.py); engines/deps are already inside.
+# Builds the portable distribution with PyCrucible: a tiny Rust launcher
+# embedding uv + the project sources (config in pyproject.toml [tool.pycrucible]).
+# First launch extracts next to the exe, uv-syncs dependencies, downloads
+# models/binaries with in-window progress, then runs the app. Attaches
+# ErinaRTChat.exe to a GitHub Release when a v* tag is pushed; manual runs
+# upload it as a workflow artifact instead. (The older PyInstaller freeze in
+# portable/build.ps1 remains as an alternative, not used by CI.)
 
 on:
   workflow_dispatch:
@@ -17,7 +19,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 180
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -25,33 +27,18 @@ jobs:
         with:
           enable-cache: true
 
-      - name: Install locked deps (Python 3.11 venv)
+      - name: Build launcher (PyCrucible embeds uv + sources)
         shell: pwsh
         run: |
-          uv python install 3.11
-          uv sync --frozen
-
-      - name: transcribe.cpp native wheels (pinned)
-        shell: pwsh
-        run: |
-          uv pip install `
-            https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/transcribe_cpp-0.6.0-py3-none-any.whl `
-            https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/transcribe_cpp_native_cu12-0.6.0-py3-none-win_amd64.whl
-          if ($LASTEXITCODE -ne 0) { throw "transcribe.cpp wheels failed" }
-
-      - name: llama.cpp binaries (bundled into the distribution)
-        shell: pwsh
-        run: .\scripts\fetch_llama.ps1
-
-      - name: Freeze with PyInstaller and zip
-        shell: pwsh
-        run: .\portable\build.ps1
+          New-Item -ItemType Directory -Force dist | Out-Null
+          uvx pycrucible -e . -o dist/ErinaRTChat.exe
+          if ($LASTEXITCODE -ne 0) { throw "pycrucible build failed" }
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: ErinaRTChat-portable
-          path: dist/ErinaRTChat-portable.zip
+          path: dist/ErinaRTChat.exe
           if-no-files-found: error
           retention-days: 14
 
@@ -59,5 +46,5 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/ErinaRTChat-portable.zip
+          files: dist/ErinaRTChat.exe
           fail_on_unmatched_files: true

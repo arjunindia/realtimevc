@@ -10,6 +10,7 @@ runs/
 llama.log
 judge.log
 dist/
+build/
 *.spec
 *.safetensors
 bench-clips/

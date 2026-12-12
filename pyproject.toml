@@ -67,6 +67,7 @@ include = [
     "web/**",
     "profiles/**",
     "scripts/*.py",
+    "voice-blends/*.pt",
     "uv.lock",
     ".env.example",
     "README.md",

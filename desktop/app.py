@@ -236,13 +236,13 @@ def main() -> None:
     _window = webview.create_window(
         "Erina — rtchat", html=SETUP_HTML, width=1100, height=780, min_size=(900, 620))
     threading.Thread(target=_bootstrap, daemon=True, name="first-run").start()
-    # Qt (PyQt6-WebEngine) is the frozen-friendly backend: the WinForms backend
-    # needs pythonnet/CoreCLR, which is fragile under PyInstaller. WinForms
-    # remains the dev fallback when Qt is unavailable.
+    # Backend order: WinForms/WebView2 first (Chromium mic enumeration works —
+    # QtWebEngine often sees no input device on Windows). Qt is the fallback
+    # for frozen builds where pythonnet cannot load (and for non-Windows).
     try:
-        webview.start(gui="qt")
-    except Exception:
         webview.start()
+    except Exception:
+        webview.start(gui="qt")
 
 
 if __name__ == "__main__":
