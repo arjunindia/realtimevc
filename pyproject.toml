@@ -37,9 +37,12 @@ dependencies = [
     "qtpy",
     # Phonon TTS (xn-ptts Rust runtime, wheels; no torch).
     "ptts",
-    # transcribe.cpp (Nemotron/Moonshine/Cohere ASR) is installed by scripts/setup.*
+    # transcribe.cpp (Cohere/Nemotron/Moonshine ASR) is installed by scripts/setup.*
     # from pinned release wheels: PyPI names differ per platform and the CUDA wheel
-    # is not resolvable for every platform from one constraint.
+    # is not resolvable for every platform from one constraint. (Direct-URL deps
+    # were tried and reverted: the cu12 wheel's unmarked nvidia-cuda-runtime
+    # dependency breaks uv sync on Windows. The desktop bootstrap installs the
+    # wheels at first run; frozen builds collect them from the dev venv.)
 ]
 
 [project.entry-points."jev_interaction.adapters"]
@@ -47,3 +50,34 @@ rtchat = "rtchat_adapters:register"
 
 [tool.setuptools.packages.find]
 include = ["rtchat_adapters*"]
+
+# Portable distribution via PyCrucible (see portable/build.ps1 history / CI):
+# tiny Rust launcher embedding uv + this source tree; first run extracts next
+# to the exe, uv-syncs deps, then runs desktop/app.py. Models download in-app.
+[tool.pycrucible]
+entrypoint = "desktop/app.py"
+
+[tool.pycrucible.options]
+uv_version = "0.9.21"
+
+[tool.pycrucible.patterns]
+include = [
+    "desktop/**/*.py",
+    "rtchat_adapters/**/*.py",
+    "web/**",
+    "profiles/**",
+    "scripts/*.py",
+    "uv.lock",
+    ".env.example",
+    "README.md",
+]
+exclude = [
+    "**/__pycache__/**",
+    "web/raven/models/**",
+    "web/raven/vendor/**",
+    "**/*.pyc",
+]
+
+[tool.pycrucible.env]
+PYTHONUTF8 = "1"
+QT_API = "pyqt6"

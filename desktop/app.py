@@ -126,6 +126,34 @@ def _log_error(where: str, exc: BaseException) -> None:
         pass
 
 
+def _ensure_transcribe() -> None:
+    """Install transcribe.cpp wheels into this venv if missing (they are not
+    lockfile deps — see pyproject note). No-op when already importable."""
+    try:
+        import transcribe_cpp  # noqa: F401
+        return
+    except ImportError:
+        pass
+    import shutil
+
+    uv = shutil.which("uv") or next(
+        (str(p) for p in (ROOT / "uv.exe", ROOT / "uv") if p.is_file()), None)
+    if not uv:
+        _progress(100, 100, "Speech engine missing and uv not found — see app-error.log")
+        _log_error("bootstrap", RuntimeError("transcribe_cpp missing and no uv available"))
+        return
+    _progress(0, 1, "Installing speech-recognition engine (one time)…")
+    wheels = [
+        "https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/transcribe_cpp-0.6.0-py3-none-any.whl",
+        "https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/transcribe_cpp_native_cu12-0.6.0-py3-none-win_amd64.whl",
+    ]
+    local = [ROOT / "vendor/transcribe_cpp-0.6.0-py3-none-any.whl",
+             ROOT / "vendor/transcribe_cpp_native_cu12-0.6.0-py3-none-win_amd64.whl"]
+    if all(w.is_file() for w in local):
+        wheels = [str(w) for w in local]
+    subprocess.run([uv, "pip", "install", "--python", sys.executable, *wheels], cwd=ROOT, check=False)
+
+
 def _start_llama() -> subprocess.Popen:
     exe = ROOT / "vendor/llama.cpp/llama-server.exe"
     model = ROOT / "models/offline-girlfriend-1.7b/my-offline-girlfriend-1.7B-Q4_K_M.gguf"
@@ -183,6 +211,7 @@ def _bootstrap_inner() -> None:
     if not env_path.is_file():
         env_path.write_text(PRESET_ENV, encoding="utf-8")
     _load_env_file()
+    _ensure_transcribe()
     _progress(100, 100, f"Downloads ready ({result['downloaded']} files). Starting Erina…")
     _start_llama()
     _start_judge_llama()
