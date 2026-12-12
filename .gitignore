@@ -8,6 +8,10 @@ models/
 vendor/
 runs/
 llama.log
+judge.log
+dist/
+*.spec
+*.safetensors
 bench-clips/
 tools/
 *.wav
