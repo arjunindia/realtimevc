@@ -22,6 +22,8 @@ import asyncio
 import json
 import os
 import re
+import threading
+import time
 
 import httpx
 
@@ -47,6 +49,28 @@ _ANTI_META = (
     "the line. If a note says you were cut off or trailed off, simply carry on naturally "
     "without mentioning it."
 )
+
+
+# Grounding events for the decision panel (polled via /api/grounding).
+_GROUNDING_EVENTS: list[dict] = []
+_GROUNDING_LOCK = threading.Lock()
+_GROUNDING_SEQ = 0
+
+
+def _record_grounding(query: str, score: float, fact: str) -> None:
+    global _GROUNDING_SEQ
+    with _GROUNDING_LOCK:
+        _GROUNDING_SEQ += 1
+        _GROUNDING_EVENTS.append({"i": _GROUNDING_SEQ, "at": time.strftime("%H:%M:%S"),
+                                  "query": query[:200], "judge": round(score, 3), "fact": fact[:300]})
+        del _GROUNDING_EVENTS[:-100]
+
+
+def recent_grounding(since: int) -> tuple[list[dict], int]:
+    with _GROUNDING_LOCK:
+        events = [dict(e) for e in _GROUNDING_EVENTS if e["i"] > since]
+        nxt = _GROUNDING_EVENTS[-1]["i"] if _GROUNDING_EVENTS else since
+    return events, nxt
 
 
 def strip_think_spans(text: str) -> str:
@@ -109,9 +133,10 @@ class CleanResponder:
         r"stock|election|president|prime minister|release date|when is|how much|temperature|"
         r"rain|snow|happened|breaking)\b", re.I)
 
-    async def _judge_needs_fact(self, state: str) -> bool:
+    async def _judge_needs_fact(self, state: str) -> float:
+        """Judge probability that external facts are needed (0.0 unavailable/failed)."""
         if not self.judge_url:
-            return False
+            return 0.0
         try:
             async with httpx.AsyncClient(timeout=10) as http:
                 r = await http.post(self.judge_url, headers={"Authorization": "Bearer local"}, json={
@@ -121,9 +146,9 @@ class CleanResponder:
                         "right now, such that the answer cannot be known from general training knowledge?"}}})
                 r.raise_for_status()
                 p = float((r.json().get("answers") or {}).get("need_fact", {}).get("noul", 0) or 0)
-            return p >= float(os.getenv("GROUNDING_THRESHOLD", "0.55"))
+            return p
         except Exception:  # noqa: BLE001 - grounding is best-effort, never block a reply
-            return False
+            return 0.0
 
     @staticmethod
     def _lookup_fact(query: str) -> str | None:
@@ -159,10 +184,12 @@ class CleanResponder:
                               if m.get("role") == "user" and isinstance(m.get("content"), str)), "")
             if last_user and self._GROUND_HINT.search(last_user):
                 state = "\n".join(str(m.get("content", "")) for m in cleaned[-4:])[-900:]  # tail: keep the latest turn
-                if await self._judge_needs_fact(state):
+                score = await self._judge_needs_fact(state)
+                if score >= float(os.getenv("GROUNDING_THRESHOLD", "0.55")):
                     fact = await asyncio.to_thread(self._lookup_fact, last_user)
                     if fact:
                         print(f"[grounding] {last_user!r} -> {fact[:70]}...", flush=True)
+                        _record_grounding(last_user, score, fact)
                         cleaned.append({"role": "system", "content":
                             "[Fact just looked up for this reply — weave it in naturally only if "
                             f"relevant; never mention searching, sources, or being an AI: {fact}]"})

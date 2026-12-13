@@ -22,7 +22,7 @@
       d_go: 'answer now', d_wait: 'wait, still talking', d_carry_on: 'carry on', d_yield: 'yield', d_finish_first: 'finish the sentence',
       d_overrule: 'take the floor back', d_jump_in: 'jump in', d_aside: 'quick aside', d_go_on: 'fill the silence', d_quiet_wait: 'let it be quiet',
       d_check: 'check in', d_hang_up: 'hang up', d_not_for_me: 'not said to me', d_hold: 'hold', d_pace: 'pace', d_listen: 'listening sound',
-      k_end_of_turn: 'end of turn', k_floor: 'floor', k_quiet: 'silence', k_not_for_me: 'addressee', k_pace: 'pace', k_listen: 'listening', k_hold: 'overlap',
+      k_end_of_turn: 'end of turn', k_floor: 'floor', k_quiet: 'silence', k_not_for_me: 'addressee', k_pace: 'pace', k_listen: 'listening', k_hold: 'overlap', k_grounding: 'grounding',
       p_normal: 'normal', p_patient: 'patient', p_narrate: 'narrate', p_eager: 'eager',
       o_finished: 'finished', o_continuing: 'still talking', o_wait: 'wait', o_normal: 'normal', o_patient: 'patient', o_narrate: 'narrate', o_eager: 'eager',
       l_due: 'asked for', l_fits: 'in passing',
@@ -54,7 +54,7 @@
       d_go: '现在回答', d_wait: '再等等，还没说完', d_carry_on: '继续说', d_yield: '让出话轮', d_finish_first: '说完这句',
       d_overrule: '拿回话轮', d_jump_in: '抢着接话', d_aside: '插一句', d_go_on: '打破沉默', d_quiet_wait: '保持安静',
       d_check: '问一声', d_hang_up: '挂断', d_not_for_me: '不是对我说的', d_hold: '先停一下', d_pace: '节奏', d_listen: '附和',
-      k_end_of_turn: '话轮结束', k_floor: '话轮归属', k_quiet: '沉默', k_not_for_me: '说话对象', k_pace: '节奏', k_listen: '倾听', k_hold: '重叠',
+      k_end_of_turn: '话轮结束', k_floor: '话轮归属', k_quiet: '沉默', k_not_for_me: '说话对象', k_pace: '节奏', k_listen: '倾听', k_hold: '重叠', k_grounding: '事实查询',
       p_normal: '正常', p_patient: '耐心', p_narrate: '讲述', p_eager: '积极',
       o_finished: '说完了', o_continuing: '还在说', o_wait: '等', o_normal: '正常', o_patient: '耐心', o_narrate: '讲述', o_eager: '积极',
       l_due: '对方在等的', l_fits: '顺口一声',
@@ -494,6 +494,17 @@
     while (log.children.length > 200) log.lastChild.remove();
     $('logEmpty').hidden = true; $('logCount').hidden = false; $('logCount').textContent = String(++logN);
   }
+  // grounding lookups (rare): poll server-side events into the decision log
+  let groundSince = 0;
+  setInterval(() => {
+    fetch('api/grounding?since=' + groundSince).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (!d || !d.events) return;
+      groundSince = d.next;
+      d.events.forEach((e) => note({ tone: 'info', kind: 'grounding', label: 'Grounding lookup',
+        detail: `“${e.query}”\n${e.fact}`, probs: { judged_needed: e.judge } }));
+    }).catch(() => {});
+  }, 2500);
+
   function dismiss(chip) { if (!chip.isConnected || chip.classList.contains('out')) return; chip.classList.add('out'); setTimeout(() => chip.remove(), 520); }
   function clock() { const s = callStart ? Math.floor((performance.now() - callStart) / 1000) : 0; return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
 

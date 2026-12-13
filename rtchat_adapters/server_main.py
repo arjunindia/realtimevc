@@ -88,6 +88,14 @@ def _add_prompt_routes(app) -> None:
                                     "folder": str(root.relative_to(_REPO))})
         return out
 
+    @app.get("/api/grounding")
+    async def grounding_events(since: int = 0):
+        """Recent grounding lookups for the decision panel (polled by client.js)."""
+        from rtchat_adapters.responder import recent_grounding
+
+        events, nxt = recent_grounding(since)
+        return {"events": events, "next": nxt}
+
     @app.get("/api/voices/{stem}")
     async def voice_file(stem: str):
         """Reference-audio bytes for a clone stem (browser engine fetches these)."""
