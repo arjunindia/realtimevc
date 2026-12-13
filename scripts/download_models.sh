@@ -12,6 +12,7 @@ download() {
     $HF download "$REPO" "$@" --local-dir "$DIR"
 }
 
+REPO='levanell/tsundere-qwen-v4-1.5B'; DIR='models/tsundere-qwen'; download "$REPO" "$DIR" tsundere-qwen-v4.gguf
 REPO='felipemarts/my-offline-girlfriend-1.7B-GGUF'; DIR='models/offline-girlfriend-1.7b'; download "$REPO" "$DIR" my-offline-girlfriend-1.7B-Q4_K_M.gguf
 REPO='mradermacher/eunoia-1.7b-GGUF'; DIR='models/eunoia-1.7b'; download "$REPO" "$DIR" eunoia-1.7b.Q8_0.gguf
 REPO='SupersonicLabs/Julia-1'; DIR='models/Julia-1'; download "$REPO" "$DIR"

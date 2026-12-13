@@ -51,8 +51,8 @@ def build_items(root: pathlib.Path) -> list[dict]:
             items.append({"label": label or name, "url": f"{HF}/{repo}/resolve/main/{name}",
                           "dest": root / dest_dir / name, "size": size, "sha256": None})
 
-    hf("felipemarts/my-offline-girlfriend-1.7B-GGUF", "models/offline-girlfriend-1.7b",
-       [("my-offline-girlfriend-1.7B-Q4_K_M.gguf", None)], label="Language model (Erina, 1.7B)")
+    hf("levanell/tsundere-qwen-v4-1.5B", "models/tsundere-qwen",
+       [("tsundere-qwen-v4.gguf", None)], label="Language model (Erina, tsundere-qwen 1.5B)")
     hf("ggml-org/Julia-1-GGUF", "models/julia-gguf",
        [("Julia-1-Q8_0.gguf", None)], label="Julia-1 judge (GGUF, llama.cpp /v1/systemone)")
     hf("handy-computer/cohere-transcribe-2.0-nano-gguf", "models/cohere-nano",

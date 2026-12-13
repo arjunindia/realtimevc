@@ -12,6 +12,7 @@ function Download($repo, $dir, $args_) {
     if ($LASTEXITCODE -ne 0) { throw "download failed: $repo" }
 }
 
+Download 'levanell/tsundere-qwen-v4-1.5B' 'models\tsundere-qwen' @('tsundere-qwen-v4.gguf')
 Download 'felipemarts/my-offline-girlfriend-1.7B-GGUF' 'models\offline-girlfriend-1.7b' @('my-offline-girlfriend-1.7B-Q4_K_M.gguf')
 Download 'mradermacher/eunoia-1.7b-GGUF' 'models\eunoia-1.7b' @('eunoia-1.7b.Q8_0.gguf')
 Download 'SupersonicLabs/Julia-1' 'models\Julia-1' @()

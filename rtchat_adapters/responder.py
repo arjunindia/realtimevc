@@ -18,6 +18,7 @@ yields nothing, which makes the session ask once more: a second sample is usuall
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
@@ -99,9 +100,73 @@ class CleanResponder:
         else:
             extra.pop("chat_template_kwargs", None)  # cloud APIs reject unknown params
         self.extra = extra
+        self.judge_url = (os.getenv("JEV_URL") or "").strip() or None  # local GGUF judge (grounding confirm)
+
+    # Rare-case grounding: only when the user's turn hints at current/specific
+    # facts AND the judge confirms external info is needed. See lines().
+    _GROUND_HINT = re.compile(
+        r"\b(latest|current|currently|today|tonight|news|weather|forecast|score|won|winner|price|"
+        r"stock|election|president|prime minister|release date|when is|how much|temperature|"
+        r"rain|snow|happened|breaking)\b", re.I)
+
+    async def _judge_needs_fact(self, state: str) -> bool:
+        if not self.judge_url:
+            return False
+        try:
+            async with httpx.AsyncClient(timeout=10) as http:
+                r = await http.post(self.judge_url, headers={"Authorization": "Bearer local"}, json={
+                    "model": "judge", "state": state,
+                    "questions": {"need_fact": {"type": "noul", "instructions":
+                        "Is this question about something that happened very recently or is true only "
+                        "right now, such that the answer cannot be known from general training knowledge?"}}})
+                r.raise_for_status()
+                p = float((r.json().get("answers") or {}).get("need_fact", {}).get("noul", 0) or 0)
+            return p >= float(os.getenv("GROUNDING_THRESHOLD", "0.55"))
+        except Exception:  # noqa: BLE001 - grounding is best-effort, never block a reply
+            return False
+
+    @staticmethod
+    def _lookup_fact(query: str) -> str | None:
+        """No-key lookups: Wikipedia top-hit extract, then DuckDuckGo instant answer."""
+        import urllib.parse
+
+        q = urllib.parse.quote(query)
+        headers = {"User-Agent": "rtchat-grounding/1.0 (local voice chat; github.com/arjunindia/realtimevc)"}
+        try:
+            with httpx.Client(timeout=8, headers=headers) as client:
+                r = client.get("https://en.wikipedia.org/w/api.php?action=query&generator=search"
+                               f"&gsrsearch={q}&gsrlimit=1&prop=extracts&explaintext=1&exintro=1&format=json")
+                for page in ((r.json().get("query") or {}).get("pages") or {}).values():
+                    text = (page.get("extract") or "").strip()
+                    if text:
+                        return text[:700]
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            with httpx.Client(timeout=8, headers=headers) as client:
+                d = client.get(f"https://api.duckduckgo.com/?q={q}&format=json&no_html=1").json()
+                text = (d.get("AbstractText") or d.get("Answer") or "").strip()
+                if text:
+                    return text[:700]
+        except Exception:  # noqa: BLE001
+            pass
+        return None
 
     async def lines(self, messages, max_tokens=160):
-        body = {"model": self.model, "messages": _clean_history(list(messages)), "stream": True,
+        cleaned = _clean_history(list(messages))
+        if os.getenv("GROUNDING", "1") != "0":
+            last_user = next((m["content"] for m in reversed(cleaned)
+                              if m.get("role") == "user" and isinstance(m.get("content"), str)), "")
+            if last_user and self._GROUND_HINT.search(last_user):
+                state = "\n".join(str(m.get("content", "")) for m in cleaned[-4:])[-900:]  # tail: keep the latest turn
+                if await self._judge_needs_fact(state):
+                    fact = await asyncio.to_thread(self._lookup_fact, last_user)
+                    if fact:
+                        print(f"[grounding] {last_user!r} -> {fact[:70]}...", flush=True)
+                        cleaned.append({"role": "system", "content":
+                            "[Fact just looked up for this reply — weave it in naturally only if "
+                            f"relevant; never mention searching, sources, or being an AI: {fact}]"})
+        body = {"model": self.model, "messages": cleaned, "stream": True,
                 "max_tokens": max_tokens, "temperature": self.temperature, **self.extra}
         buf = ""
         in_think = False
