@@ -24,8 +24,9 @@ import re
 
 import httpx
 
-_THINK_OPEN = re.compile(r"<(think|thinking)\b[^>]*>", re.I)
-_THINK_CLOSE = re.compile(r"</(think|thinking)\s*>", re.I)
+_THINK_OPEN = re.compile(r"<(think|thinking|reasoning|reflection)\b[^>]*>|<\|channel>\s*(thought|thinking|reasoning)", re.I)
+_THINK_CLOSE = re.compile(r"</(think|thinking|reasoning|reflection)\s*>|<channel\|>", re.I)
+_MARKERS = re.compile(r"<\|[^>]*\|>")  # stray special tokens (turn/channel markers): never spoken
 _SENTENCE = re.compile(r"[.!?]+[\"')\]]*[ \t]+(?=[A-Z0-9\"“])")
 
 # Lines that narrate the call instead of speaking in it. In-character Erina says "you",
@@ -170,7 +171,7 @@ class CleanResponder:
         cleaned = strip_think_spans(line)
         if _THINK_OPEN.search(line) and not _THINK_CLOSE.search(line):
             in_think = True
-        return cleaned, in_think
+        return _MARKERS.sub("", cleaned), in_think
 
 
 def make_clean_responder(**options) -> CleanResponder:
