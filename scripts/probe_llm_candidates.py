@@ -2,7 +2,7 @@
 import httpx
 
 REPOS = [
-    "mradermacher/LFM3-1.7B-RP-i1-GGUF",
+    "unsloth/gemma-4-E2B-it-qat-GGUF",
 ]
 
 for repo in REPOS:
