@@ -2,8 +2,7 @@
 import httpx
 
 REPOS = [
-    "Anon170/LFM3-1.7B-RP",
-    "nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-2GB",
+    "mradermacher/LFM3-1.7B-RP-i1-GGUF",
 ]
 
 for repo in REPOS:
@@ -21,7 +20,7 @@ for repo in REPOS:
     print(f"  gguf: arch={gg.get('architecture')} total={gg.get('total')} ctx={gg.get('context_length')}")
     sibs = d.get("siblings") or []
     ggufs = [(s.get("rfilename"), s.get("size")) for s in sibs if str(s.get("rfilename", "")).endswith(".gguf")]
-    for name, size in sorted(ggufs, key=lambda x: x[1] or 0)[:14]:
+    for name, size in sorted(ggufs, key=lambda x: x[1] or 0)[:40]:
         print(f"    {name}  {size / 1e9:.2f} GB" if size else f"    {name}")
     if not ggufs:
         others = [s.get("rfilename") for s in sibs][:12]
