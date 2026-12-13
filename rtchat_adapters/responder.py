@@ -185,17 +185,23 @@ class CleanResponder:
         headers = {"User-Agent": "rtchat-grounding/1.0 (local voice chat; github.com/arjunindia/realtimevc)"}
         recency = bool(re.search(r"\b(latest|current|today|tonight|news)\b", query, re.I))
         try:  # 1) DuckDuckGo Lite snippets (best for news/latest)
-            qtext = cleaned + (f" {date.today().year}" if recency else "")
-            with httpx.Client(timeout=8, headers=headers) as client:
-                html = client.get(f"https://lite.duckduckgo.com/lite/?q={urllib.parse.quote(qtext)}").text
+            queries = []
+            if re.search(r"\b(won|winner|win|wins)\b", query, re.I):
+                queries.append(cleaned + f" winner {date.today().year}")
+            if recency:
+                queries.append(cleaned + f" {date.today().year}")
+            queries.append(cleaned)
             first_relevant = None
-            for snip in re.findall(r"class=['\"]result-snippet['\"]>(.*?)</td>", html, re.S)[:5]:
-                text = " ".join(html_mod.unescape(re.sub(r"<[^>]+>", " ", snip)).split())
-                if text and relevant(text):
-                    if first_relevant is None:
-                        first_relevant = text
-                    if re.search(r"\b(won|winner|victory|defeated|claimed|champion|first place)\b", text, re.I):
-                        return text[:700]
+            for qtext in dict.fromkeys(queries):
+                with httpx.Client(timeout=8, headers=headers) as client:
+                    html = client.get(f"https://lite.duckduckgo.com/lite/?q={urllib.parse.quote(qtext)}").text
+                for snip in re.findall(r"class=['\"]result-snippet['\"]>(.*?)</td>", html, re.S)[:10]:
+                    text = " ".join(html_mod.unescape(re.sub(r"<[^>]+>", " ", snip)).split())
+                    if text and relevant(text):
+                        if first_relevant is None:
+                            first_relevant = text
+                        if re.search(r"\b(won|winner|victory|defeated|claimed|champion|first place|finished first)\b", text, re.I):
+                            return text[:700]
             if first_relevant:
                 return first_relevant[:700]
         except Exception:  # noqa: BLE001
