@@ -150,28 +150,74 @@ class CleanResponder:
         except Exception:  # noqa: BLE001 - grounding is best-effort, never block a reply
             return 0.0
 
+    _QUERY_STOP = {
+        "what", "what's", "who", "whom", "when", "where", "why", "how", "is", "are", "was", "were",
+        "did", "do", "does", "tell", "me", "about", "the", "a", "an", "new", "latest", "current",
+        "currently", "today", "tonight", "recent", "recently", "happened", "happening", "won",
+        "winner", "news",
+    }
+
+    @classmethod
+    def _clean_query(cls, text: str) -> tuple[str, list[str]]:
+        """Strip question scaffolding so search hits the entity, not the phrasing
+        ('what's the new news about Linkin Park' -> 'Linkin Park')."""
+        words = re.findall(r"[A-Za-z][A-Za-z0-9']*|\d+", text)
+        kept = [w for w in words if w.lower() not in cls._QUERY_STOP]
+        cleaned = " ".join(kept) or text.strip()
+        entities = [w.lower() for w in kept if len(w) >= 4 or any(c.isdigit() for c in w) or w.isupper()]
+        return cleaned, entities
+
     @staticmethod
     def _lookup_fact(query: str) -> str | None:
-        """No-key lookups: Wikipedia top-hit extract, then DuckDuckGo instant answer."""
+        """No-key lookups on the cleaned query: DuckDuckGo Lite snippets, then
+        Wikipedia, then DDG instant. A result is used only if it mentions a
+        salient entity from the question (no generic hits like 'News')."""
+        import html as html_mod
         import urllib.parse
+        from datetime import date
 
-        q = urllib.parse.quote(query)
+        cleaned, entities = CleanResponder._clean_query(query)
+
+        def relevant(text: str) -> bool:
+            low = text.lower()
+            return not entities or any(e in low for e in entities)
+
         headers = {"User-Agent": "rtchat-grounding/1.0 (local voice chat; github.com/arjunindia/realtimevc)"}
-        try:
+        recency = bool(re.search(r"\b(latest|current|today|tonight|news)\b", query, re.I))
+        try:  # 1) DuckDuckGo Lite snippets (best for news/latest)
+            qtext = cleaned + (f" {date.today().year}" if recency else "")
+            with httpx.Client(timeout=8, headers=headers) as client:
+                html = client.get(f"https://lite.duckduckgo.com/lite/?q={urllib.parse.quote(qtext)}").text
+            first_relevant = None
+            for snip in re.findall(r"class=['\"]result-snippet['\"]>(.*?)</td>", html, re.S)[:5]:
+                text = " ".join(html_mod.unescape(re.sub(r"<[^>]+>", " ", snip)).split())
+                if text and relevant(text):
+                    if first_relevant is None:
+                        first_relevant = text
+                    if re.search(r"\b(won|winner|victory|defeated|claimed|champion|first place)\b", text, re.I):
+                        return text[:700]
+            if first_relevant:
+                return first_relevant[:700]
+        except Exception:  # noqa: BLE001
+            pass
+        try:  # 2) Wikipedia top hits for the cleaned entity query
+            q = urllib.parse.quote(cleaned)
             with httpx.Client(timeout=8, headers=headers) as client:
                 r = client.get("https://en.wikipedia.org/w/api.php?action=query&generator=search"
-                               f"&gsrsearch={q}&gsrlimit=1&prop=extracts&explaintext=1&exintro=1&format=json")
-                for page in ((r.json().get("query") or {}).get("pages") or {}).values():
-                    text = (page.get("extract") or "").strip()
-                    if text:
+                               f"&gsrsearch={q}&gsrlimit=3&prop=extracts&explaintext=1&exintro=1&format=json")
+                pages = ((r.json().get("query") or {}).get("pages") or {}).values()
+                for page in sorted(pages, key=lambda p: p.get("index", 99)):
+                    text = ((page.get("title") or "") + ". " + (page.get("extract") or "")).strip()
+                    if relevant(text):
                         return text[:700]
         except Exception:  # noqa: BLE001
             pass
-        try:
+        try:  # 3) DuckDuckGo instant answer
+            q = urllib.parse.quote(cleaned)
             with httpx.Client(timeout=8, headers=headers) as client:
                 d = client.get(f"https://api.duckduckgo.com/?q={q}&format=json&no_html=1").json()
                 text = (d.get("AbstractText") or d.get("Answer") or "").strip()
-                if text:
+                if text and relevant(text):
                     return text[:700]
         except Exception:  # noqa: BLE001
             pass
