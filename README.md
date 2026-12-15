@@ -125,6 +125,50 @@ exe (progress in-window); later launches start instantly. Windows 10 may need
 the Microsoft Edge WebView2 runtime. (`portable/build.ps1` remains as an
 alternative PyInstaller freeze.)
 
+## Roadmap (v2)
+
+Planned, not yet implemented. v1 is the stack above; these are the directions
+we've validated or scoped so far:
+
+**Full-duplex upgrades**
+- Playback tagging (Tyger-S2S-style): the client tags mic frames with the agent
+  playback position it was hearing, enabling sample-accurate echo gating instead
+  of text-similarity suppression. Prerequisite for dual-channel turn models.
+- Srota-Turn as the sound node: evaluate replacing SmartTurn with
+  [Suraj527/srota-turn](https://huggingface.co/Suraj527/srota-turn) (0.2B, dual-channel,
+  80 ms end-of-turn/backchannel scores; GGUF via llama-voice.cpp). Needs the tagging
+  plumbing above. (ZeroRuntime's Echo models are service-only — not self-hostable.)
+- Raon-1-nano: revisit once llama.cpp PR #32200 (Raon support) merges into a release.
+
+**Knowledge grounding v2**
+- Expert escalation pattern: spoken filler first ("let me check"), lookup continues
+  in the background, result announced at the next quiet moment; sources shown in the
+  panel, never read aloud. (Current grounding is synchronous and single-shot.)
+- Better sources/ranking for news-type questions (current Wikipedia/DDG snippets are
+  best-effort); keep the judge-confirmed, rare-trigger design.
+- Port the in-process judge's stop-phrase floor override and long-speech yield rules
+  into an HTTP-judge wrapper so the GGUF path has parity.
+
+**Persona and memory**
+- Long-term memory tools (`memory_search`/`memory_save`, …) — the girlfriend model
+  was trained with silent memory tools; engine integration is v2 scope. v1 has no
+  memory between calls.
+- Optional QLoRA finetune on synthetic Erina dialogue (staged: dataset → smoke train
+  → decide local/cloud). Not started.
+- Per-model prompt tuning (short prompts for models that prefer them, full persona
+  prompt for those that don't).
+
+**Streaming and UX**
+- Clause-first TTS streaming for Phonon (start at the first comma; client WebAudio
+  chunk scheduling as in the Raven path).
+- Live judge-threshold sliders in the decision drawer (tune turn-taking while talking).
+- Privacy mode: no call logs/transcripts persisted on disk.
+
+**Platform**
+- Judge rotation among GGUF decision models (Laya, Kev-4B, … via `/v1/systemone`)
+  as drop-in `JEV_URL` alternatives — configuration only, no code.
+- Rust rewrite with a GPUI desktop UI — deferred experiment, not scheduled.
+
 ## Known limits
 - The long-term memory tools the model was trained on (`memory_search`, `memory_save`, ...)
   are v2: v1 has no memory between calls. (Eunoia 1.7B was also benched as an alternative LLM.)
