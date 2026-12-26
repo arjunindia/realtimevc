@@ -18,7 +18,7 @@ A fully local, full-duplex voice chat app in the style of Gemini/OpenAI etc. Run
 |---|---|---|
 | speech recognition | [Cohere Transcribe 2.0 Nano](https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf) Q8 via [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) (segment ASR; Nemotron streaming alternative) | RTX 2050 (Vulkan) |
 | turn-taking judge | [Julia-1 GGUF](https://huggingface.co/ggml-org/Julia-1-GGUF) decision model via llama.cpp `/v1/systemone` (in-process torch Julia-1 alternative) | RTX 2050 / CPU |
-| language model | [tsundere-qwen-v4-1.5B](https://huggingface.co/levanell/tsundere-qwen-v4-1.5B) (Qwen2.5-1.5B tsundere finetune; girlfriend LFM3 alternative) | RTX 2050 (CUDA) |
+| language model | [tsundere-qwen3.5-2b](https://huggingface.co/tinyopsec/tsundere-qwen3.5-2b) GGUF Q4_K_M (Qwen3.5-2B tsundere finetune) | RTX 2050 (CUDA) |
 | speech synthesis | [Phonon 31m](https://huggingface.co/gradium/phonon-31m-en) ([xn-ptts](https://github.com/gradium-ai/xn-ptts) Rust runtime; Studio made voice by default, nano-edge-tts alternative option) | CPU |
 
 English only (ASR and TTS are English models). Persona: `profiles/erina.yaml`. The persona can be edited in-app.
@@ -99,8 +99,8 @@ A headless call (send a WAV as the microphone, print the replies):
   (`NANO_TTS_VOICE`, Kokoro `af_*`/`am_*`/`bf_*`/`bm_*`; `af_heart`, `af_bella`, `af_nicole`
   are good starts), or `TTS_PROVIDER=raven` for the PocketTTS-RAVEN clone runtime.
 - **Language model:** any OpenAI-compatible server. Change `-m`/`-a` in `scripts/start_llm.ps1`
-  and `LLM_MODEL` in `.env`. A bigger model (e.g. MiniCPM5-15B Q4) also works if you accept
-  much slower replies on this hardware.
+  (and `desktop/app.py` / `desktop/first_run.py` for the portable preset) and `LLM_MODEL` in `.env`.
+  A bigger model (e.g. MiniCPM5-15B Q4) also works if you accept much slower replies on this hardware.
 - **Persona:** edit `profiles/erina.yaml`; `prompt` is what the LLM reads, `manner` what the
   turn-taking judge reads.
 

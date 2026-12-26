@@ -198,7 +198,7 @@ def _ensure_transcribe() -> None:
 
 def _start_llama() -> subprocess.Popen:
     exe = ROOT / "vendor/llama.cpp/llama-server.exe"
-    model = ROOT / "models/tsundere-qwen/tsundere-qwen-v4.gguf"
+    model = ROOT / "models/tsundere-qwen3.5-2b/model_q4_k_m.gguf"
     log = open(ROOT / "llama.log", "ab")
     proc = subprocess.Popen(
         [str(exe), "-m", str(model), "-a", "erina-llm", "--port", "8081",
