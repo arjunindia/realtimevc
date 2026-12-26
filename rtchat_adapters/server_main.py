@@ -13,6 +13,7 @@ applied before the app module is imported so its module-level lookups see them:
 from __future__ import annotations
 
 import argparse
+import os
 import pathlib
 
 from fastapi import Request
@@ -20,12 +21,25 @@ from fastapi import Request
 from jev_interaction.server import paths
 
 _REPO = pathlib.Path(__file__).resolve().parent.parent
-ERINA_YAML = _REPO / "profiles" / "erina.yaml"
 _WEB = _REPO / "web"
 
 
+def _profile_path() -> pathlib.Path:
+    """Active persona YAML. Default: Erina. Override with RTCHAT_PROFILE (name or path) for local tests."""
+    raw = os.getenv("RTCHAT_PROFILE", "").strip()
+    if raw:
+        cand = pathlib.Path(raw)
+        if not cand.is_absolute():
+            # allow "wag.yaml" / "profiles/wag.yaml"
+            cand = (_REPO / "profiles" / raw) if ("/" not in raw and "\\" not in raw) else (_REPO / cand)
+        if cand.is_file():
+            return cand
+    return _REPO / "profiles" / "erina.yaml"
+
+
 def _only_erina() -> dict[str, pathlib.Path]:
-    return {"erina": ERINA_YAML}
+    p = _profile_path()
+    return {p.stem: p}
 
 
 def _install_patches() -> None:
@@ -64,10 +78,11 @@ def _add_prompt_routes(app) -> None:
         return resp
 
     def _load() -> dict:
-        if not ERINA_YAML.is_file():
-            raise HTTPException(404, "profiles/erina.yaml not found")
-        data = yaml.safe_load(ERINA_YAML.read_text(encoding="utf-8")) or {}
-        return {"name": data.get("name", "Erina"), "task": data.get("task", ""),
+        profile = _profile_path()
+        if not profile.is_file():
+            raise HTTPException(404, f"profile not found: {profile.name}")
+        data = yaml.safe_load(profile.read_text(encoding="utf-8")) or {}
+        return {"name": data.get("name", profile.stem), "task": data.get("task", ""),
                 "prompt": data.get("prompt", ""), "manner": data.get("manner", "")}
 
     @app.get("/api/prompts")
@@ -152,10 +167,11 @@ def _add_prompt_routes(app) -> None:
         prompt, manner = body.get("prompt"), body.get("manner")
         if not isinstance(prompt, str) or not isinstance(manner, str):
             raise HTTPException(422, "prompt and manner must be strings")
-        data = yaml.safe_load(ERINA_YAML.read_text(encoding="utf-8")) or {}
+        profile = _profile_path()
+        data = yaml.safe_load(profile.read_text(encoding="utf-8")) or {}
         data["prompt"] = prompt
         data["manner"] = manner
-        ERINA_YAML.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False, width=100), encoding="utf-8")
+        profile.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False, width=100), encoding="utf-8")
         return _load()
 
     # Upstream's GET /{name:path} catch-all was registered at import, before ours;
